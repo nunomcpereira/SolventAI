@@ -278,7 +278,34 @@ interface EndedSeries {
   periodDays: number;
 }
 
+/** What a movement was, for comparing real spending with the plan. */
+export type MovementKind = "expense" | "income" | "transfer" | "loan";
+
+export interface MovementClass {
+  kind: MovementKind;
+  /** Expense category (expense movements only). */
+  category?: string;
+  /** The proposal the movement belongs to, if any. */
+  proposalKey?: string;
+}
+
+export interface HistoryAnalysis {
+  proposals: Proposal[];
+  /** Every movement of the input (same currency, non-zero), by transaction id. */
+  movements: Map<string, MovementClass>;
+}
+
 export function detectRecurring(input: DetectionInput): Proposal[] {
+  return analyzeHistory(input).proposals;
+}
+
+/**
+ * detectRecurring plus a classification of every movement: by the proposal it belongs
+ * to when there is one (a loan-covered series is "loan"), otherwise by the same
+ * counterparty rules the proposals use — so real spending is split exactly as the
+ * proposals the user reviewed.
+ */
+export function analyzeHistory(input: DetectionInput): HistoryAnalysis {
   const { currency, asOf } = input;
   const txs: Tx[] = input.transactions
     .filter((t) => !t.amount.isZero() && t.amount.currency === currency)
@@ -291,7 +318,7 @@ export function detectRecurring(input: DetectionInput): Proposal[] {
       ...(t.bankCategory !== undefined ? { bankCategory: t.bankCategory } : {}),
     }))
     .sort((a, b) => a.date.compare(b.date) || a.id.localeCompare(b.id));
-  if (txs.length === 0) return [];
+  if (txs.length === 0) return { proposals: [], movements: new Map() };
 
   const groupsByKey = new Map<string, Group>();
   for (const tx of txs) {
@@ -600,9 +627,28 @@ export function detectRecurring(input: DetectionInput): Proposal[] {
   }
 
   matchExisting(proposals, input);
-  return proposals.sort(
+  proposals.sort(
     (a, b) => SOURCE_ORDER[a.source] - SOURCE_ORDER[b.source] || KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || b.amount.compare(a.amount),
   );
+
+  const movements = new Map<string, MovementClass>();
+  for (const p of proposals) {
+    for (const o of p.occurrences) {
+      const kind: MovementKind = p.status === "covered_by_loan" ? "loan" : p.kind;
+      movements.set(o.id, { kind, ...(kind === "expense" ? { category: p.category } : {}), proposalKey: p.key });
+    }
+  }
+  for (const group of groups) {
+    const ownTransfer = isOwnTransfer(group);
+    for (const t of group.txs) {
+      if (movements.has(t.id)) continue;
+      if (group.credit) movements.set(t.id, { kind: "income" });
+      else if (ownTransfer) movements.set(t.id, { kind: "transfer" });
+      else if (looksLikeLoanPayment(t.description) && input.loanPayments.length > 0) movements.set(t.id, { kind: "loan" });
+      else movements.set(t.id, { kind: "expense", category: guessExpenseCategory(t.description, t.bankCategory) });
+    }
+  }
+  return { proposals, movements };
 }
 
 const SOURCE_ORDER: Record<ProposalSource, number> = { recurring: 0, extra: 1, annual: 2, average: 3 };

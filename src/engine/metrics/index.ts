@@ -21,3 +21,11 @@ export {
   monthlyEquivalent,
   computeExpenseAllocation,
 } from "./expenseAllocation.js";
+export {
+  type SpendingMovement,
+  type PlannedCategory,
+  type MonthActuals,
+  type CategoryComparison,
+  type ActualVsPlan,
+  compareActualToPlan,
+} from "./actualVsPlan.js";

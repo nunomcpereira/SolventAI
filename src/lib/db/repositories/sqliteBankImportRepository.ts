@@ -39,6 +39,12 @@ export interface BankTransactionRecord {
 
 export type ImportDecision = "accepted" | "dismissed";
 
+/** What the user chose for an accepted proposal (it may differ from what was proposed). */
+export interface ProposalChoiceRecord {
+  kind: string;
+  category?: string;
+}
+
 interface ImportRow {
   id: string;
   account_id: string;
@@ -206,11 +212,20 @@ export function createSqliteBankImportRepository(db: Database) {
       return new Map(rows.map((r) => [r.proposal_key, r.decision]));
     },
 
-    setDecision(accountId: string, key: string, decision: ImportDecision, decidedAt: string): void {
+    setDecision(accountId: string, key: string, decision: ImportDecision, decidedAt: string, choice?: ProposalChoiceRecord): void {
       db.prepare(
-        `INSERT INTO import_decisions (account_id, proposal_key, decision, decided_at) VALUES (?, ?, ?, ?)
-         ON CONFLICT(account_id, proposal_key) DO UPDATE SET decision = excluded.decision, decided_at = excluded.decided_at`,
-      ).run(accountId, key, decision, decidedAt);
+        `INSERT INTO import_decisions (account_id, proposal_key, decision, decided_at, kind, category) VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT(account_id, proposal_key) DO UPDATE SET
+           decision = excluded.decision, decided_at = excluded.decided_at, kind = excluded.kind, category = excluded.category`,
+      ).run(accountId, key, decision, decidedAt, choice?.kind ?? null, choice?.category ?? null);
+    },
+
+    /** Kind/category chosen for each accepted proposal that recorded one. */
+    listChoices(accountId: string): Map<string, ProposalChoiceRecord> {
+      const rows = db
+        .prepare("SELECT proposal_key, kind, category FROM import_decisions WHERE account_id = ? AND decision = 'accepted' AND kind IS NOT NULL")
+        .all(accountId) as { proposal_key: string; kind: string; category: string | null }[];
+      return new Map(rows.map((r) => [r.proposal_key, { kind: r.kind, ...(r.category !== null ? { category: r.category } : {}) }]));
     },
 
     clearDecision(accountId: string, key: string): void {

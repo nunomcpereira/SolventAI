@@ -2,6 +2,11 @@ import { type Money } from "../engine/money/money.js";
 
 const LOCALE_BY_LANG: Record<string, string> = { en: "en-US", pt: "pt-PT", es: "es-ES", de: "de-DE", fr: "fr-FR" };
 
+/** The Intl locale for an app language (for client components that format on their own). */
+export function localeFor(lang: string): string {
+  return LOCALE_BY_LANG[lang] ?? "en-US";
+}
+
 /**
  * Formats an exact Money value for display using locale-aware currency formatting
  * (spec section 28). This conversion to `number` is display-only, at the very last

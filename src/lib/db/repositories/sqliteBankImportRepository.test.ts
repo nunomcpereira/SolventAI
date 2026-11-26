@@ -53,4 +53,12 @@ describe("SqliteBankImportRepository", () => {
     repo.clearDecision("acc", "r:d:NOS");
     expect(repo.listDecisions("acc").size).toBe(0);
   });
+
+  it("keeps the kind and category chosen for an accepted proposal", () => {
+    const repo = createSqliteBankImportRepository(openDatabase(":memory:"));
+    repo.setDecision("acc", "r:d:XPTO", "accepted", "2026-01-01T00:00:00Z", { kind: "expense", category: "food" });
+    repo.setDecision("acc", "r:d:OLD", "accepted", "2026-01-01T00:00:00Z");
+    repo.setDecision("acc", "v:other", "dismissed", "2026-01-01T00:00:00Z");
+    expect([...repo.listChoices("acc").entries()]).toEqual([["r:d:XPTO", { kind: "expense", category: "food" }]]);
+  });
 });

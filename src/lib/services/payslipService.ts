@@ -1,0 +1,453 @@
+import "server-only";
+import { createHash } from "node:crypto";
+import { readFile, readdir, stat } from "node:fs/promises";
+import { homedir } from "node:os";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { appNow, getDb } from "./db.js";
+import { emitChange } from "./changeEvents.js";
+import { createRecurringIncome, listRecurringIncomes, updateRecurringIncome } from "./recurringItemsService.js";
+import { createSqliteAccountRepository, createSqlitePayslipRepository } from "../db/repositories/index.js";
+import {
+  type PayslipFigures,
+  type PayslipRecord,
+  type PayslipRepository,
+  type PayslipStatus,
+  type PayslipStorage,
+} from "../db/repositories/sqlitePayslipRepository.js";
+import { extractPdfRows, PdfPasswordError } from "../payslips/extractRows.js";
+import { parsePayslip, PayslipParseError, type PayslipLine } from "../../engine/payslips/index.js";
+import {
+  buildIncomeHistory,
+  estimateMonthlySalary,
+  type IncomeHistory,
+  type PayslipFiguresInput,
+  type SalaryEstimate,
+} from "../../engine/payslips/incomeHistory.js";
+import { Money } from "../../engine/money/money.js";
+import { type Income } from "../../domain/income/income.js";
+
+/**
+ * Payslips come from a folder on this machine (e.g. a synced cloud-drive folder of monthly
+ * PDFs). Every scan walks the folder, re-reads only files that changed since the last
+ * scan, and replaces the stored set, so the app always mirrors the folder.
+ */
+
+const MAX_DEPTH = 4;
+const SCOPE = "payslips";
+
+export type PayslipErrorCode = "not_found" | "not_directory" | "not_absolute";
+
+export class PayslipFolderError extends Error {
+  constructor(
+    public readonly code: PayslipErrorCode,
+    message: string,
+  ) {
+    super(message);
+    this.name = "PayslipFolderError";
+  }
+}
+
+/** Why a file couldn't be used: a PayslipParseError code, "password" or "read_error". */
+export type UnreadableReason = "unknown_layout" | "no_lines" | "password" | "read_error";
+
+function expandHome(path: string): string {
+  const trimmed = path.trim();
+  if (trimmed === "~") return homedir();
+  if (trimmed.startsWith("~/")) return join(homedir(), trimmed.slice(2));
+  return trimmed;
+}
+
+/**
+ * The folder used until one is set in the settings, from SOLVENT_PAYSLIP_FOLDER (kept in
+ * .env.local, out of the repository, since it is a path on the user's own machine).
+ */
+export function defaultPayslipFolder(): string | undefined {
+  const value = process.env["SOLVENT_PAYSLIP_FOLDER"]?.trim();
+  return value ? resolve(expandHome(value)) : undefined;
+}
+
+/** The folder in use: the one set in the settings, else the default. Undefined when switched off. */
+async function currentFolder(): Promise<{ path: string; lastScanAt?: string } | undefined> {
+  const repo = createSqlitePayslipRepository(await getDb());
+  const stored = repo.getFolder();
+  if (stored) return stored.path === "" ? undefined : stored;
+  const fallback = defaultPayslipFolder();
+  if (!fallback) return undefined;
+  repo.setFolder(fallback);
+  return { path: fallback };
+}
+
+export async function setPayslipFolder(rawPath: string): Promise<string> {
+  const expanded = expandHome(rawPath);
+  if (!isAbsolute(expanded)) throw new PayslipFolderError("not_absolute", "Use a full path");
+  const path = resolve(expanded);
+  let info;
+  try {
+    info = await stat(path);
+  } catch {
+    throw new PayslipFolderError("not_found", "Folder not found");
+  }
+  if (!info.isDirectory()) throw new PayslipFolderError("not_directory", "Not a folder");
+  createSqlitePayslipRepository(await getDb()).setFolder(path);
+  await scanPayslips();
+  return path;
+}
+
+/** Switches payslip reading off (an empty folder), so the default isn't picked up again. */
+export async function clearPayslipFolder(): Promise<void> {
+  const repo = createSqlitePayslipRepository(await getDb());
+  repo.setFolder("");
+  repo.pruneFiles(new Set());
+  emitChange(SCOPE);
+}
+
+/**
+ * Where payslip PDFs live: only in the folder ("reference"), or also as a copy in the
+ * database ("database"), so they can be downloaded, and go into backups, even when the
+ * folder isn't available. Either way the folder stays the source: a payslip deleted
+ * there is dropped here on the next read.
+ */
+export async function setPayslipStorage(storage: PayslipStorage): Promise<void> {
+  const repo = createSqlitePayslipRepository(await getDb());
+  repo.setStorage(storage);
+  if (storage === "reference") repo.pruneFiles(new Set());
+  else await scanPayslips();
+  emitChange(SCOPE);
+}
+
+/** Copies in the database follow the storage choice and the payslips currently read. */
+async function syncStoredFiles(repo: PayslipRepository, root: string, records: readonly PayslipRecord[]): Promise<void> {
+  if (repo.getStorage() === "reference") {
+    repo.pruneFiles(new Set());
+    return;
+  }
+  const keep = new Set(records.filter((r) => (r.status === "ok" || r.status === "mismatch") && r.contentHash).map((r) => r.contentHash));
+  const stored = repo.storedFileHashes();
+  for (const r of records) {
+    if (!keep.has(r.contentHash) || stored.has(r.contentHash)) continue;
+    try {
+      const bytes = new Uint8Array(await readFile(join(root, r.filePath)));
+      if (createHash("sha256").update(bytes).digest("hex") === r.contentHash) {
+        repo.saveFile(r.contentHash, bytes);
+        stored.add(r.contentHash);
+      }
+    } catch {
+      // Unavailable right now; the next read tries again.
+    }
+  }
+  repo.pruneFiles(keep);
+}
+
+/** For the settings page: the folder set, whether reading is off, and the default. */
+export async function getPayslipFolderSetting(): Promise<{
+  folder?: string;
+  disabled: boolean;
+  defaultFolder?: string;
+  storage: PayslipStorage;
+  storedFiles: { count: number; bytes: number };
+}> {
+  const repo = createSqlitePayslipRepository(await getDb());
+  const stored = repo.getFolder();
+  const defaultFolder = defaultPayslipFolder();
+  return {
+    storage: repo.getStorage(),
+    storedFiles: repo.storedFilesSize(),
+    ...(stored && stored.path !== "" ? { folder: stored.path } : !stored && defaultFolder ? { folder: defaultFolder } : {}),
+    disabled: stored?.path === "",
+    ...(defaultFolder ? { defaultFolder } : {}),
+  };
+}
+
+async function listPdfs(root: string, dir = root, depth = 0): Promise<string[]> {
+  const entries = await readdir(dir, { withFileTypes: true });
+  const out: string[] = [];
+  for (const entry of entries) {
+    if (entry.name.startsWith(".")) continue;
+    const full = join(dir, entry.name);
+    if (entry.isDirectory() && depth < MAX_DEPTH) out.push(...(await listPdfs(root, full, depth + 1)));
+    else if (entry.isFile() && /\.pdf$/i.test(entry.name)) out.push(relative(root, full).split(sep).join("/"));
+  }
+  return out;
+}
+
+function figuresOf(parsed: ReturnType<typeof parsePayslip>): PayslipFigures {
+  return {
+    layout: parsed.layout,
+    ...(parsed.period ? { period: parsed.period } : {}),
+    ...(parsed.payDate ? { payDate: parsed.payDate.toString() } : {}),
+    ...(parsed.employer ? { employer: parsed.employer } : {}),
+    currency: parsed.currency,
+    grossMinorUnits: parsed.gross.minorUnits.toString(),
+    deductionsMinorUnits: parsed.deductions.minorUnits.toString(),
+    irsMinorUnits: parsed.irs.minorUnits.toString(),
+    socialSecurityMinorUnits: parsed.socialSecurity.minorUnits.toString(),
+    pensionMinorUnits: parsed.pension.minorUnits.toString(),
+    mealCardMinorUnits: parsed.mealCard.minorUnits.toString(),
+    netTotalMinorUnits: parsed.netTotal.minorUnits.toString(),
+    netBankMinorUnits: parsed.netBank.minorUnits.toString(),
+    linesJson: JSON.stringify(
+      parsed.lines.map((l) => ({ ...(l.code ? { code: l.code } : {}), label: l.label, kind: l.kind, category: l.category, amount: l.amount.minorUnits.toString() })),
+    ),
+  };
+}
+
+/** "2025/03 - Março.pdf" → "2025-03": the archive convention of a year folder and a month-numbered file. */
+function periodFromPath(filePath: string): string | undefined {
+  const m = /(?:^|\/)((?:19|20)\d{2})\/(\d{2})\b[^/]*$/.exec(filePath);
+  return m && Number(m[2]) >= 1 && Number(m[2]) <= 12 ? `${m[1]}-${m[2]}` : undefined;
+}
+
+async function readPayslip(root: string, filePath: string, size: number, mtimeMs: number, scannedAt: string): Promise<PayslipRecord> {
+  const bytes = new Uint8Array(await readFile(join(root, filePath)));
+  const base = { filePath, fileSize: size, fileMtimeMs: mtimeMs, contentHash: createHash("sha256").update(bytes).digest("hex"), scannedAt };
+  try {
+    const parsed = parsePayslip(await extractPdfRows(bytes));
+    const figures = figuresOf(parsed);
+    const period = figures.period ?? periodFromPath(filePath);
+    return { ...base, status: parsed.check.ok ? "ok" : "mismatch", figures: { ...figures, ...(period ? { period } : {}) } };
+  } catch (error) {
+    const reason: UnreadableReason =
+      error instanceof PayslipParseError ? error.code : error instanceof PdfPasswordError ? "password" : "read_error";
+    return { ...base, status: "unreadable", error: reason };
+  }
+}
+
+let running: Promise<void> | undefined;
+
+/** Brings the stored payslips in line with the folder. Concurrent calls share one scan. */
+export async function scanPayslips(): Promise<void> {
+  running ??= doScan().finally(() => {
+    running = undefined;
+  });
+  return running;
+}
+
+async function doScan(): Promise<void> {
+  const repo = createSqlitePayslipRepository(await getDb());
+  const folder = await currentFolder();
+  if (!folder) return;
+  let files: string[];
+  try {
+    files = (await listPdfs(folder.path)).sort((a, b) => a.localeCompare(b));
+  } catch {
+    // Folder unavailable (unmounted drive, sync client off): keep what was read before.
+    return;
+  }
+  const scannedAt = (await appNow()).toISOString();
+  const previous = new Map(repo.list().map((r) => [r.filePath, r]));
+  const records: PayslipRecord[] = [];
+  let changed = previous.size !== files.length;
+  for (const filePath of files) {
+    let info;
+    try {
+      info = await stat(join(folder.path, filePath));
+    } catch {
+      changed = true;
+      continue;
+    }
+    const old = previous.get(filePath);
+    if (old && old.status !== "duplicate" && old.fileSize === info.size && old.fileMtimeMs === Math.trunc(info.mtimeMs)) {
+      records.push(old);
+      continue;
+    }
+    changed = true;
+    try {
+      records.push(await readPayslip(folder.path, filePath, info.size, Math.trunc(info.mtimeMs), scannedAt));
+    } catch {
+      records.push({ filePath, fileSize: info.size, fileMtimeMs: Math.trunc(info.mtimeMs), contentHash: "", status: "unreadable", error: "read_error", scannedAt });
+    }
+  }
+  // The same file saved twice (a copy under another name or folder) counts once.
+  const firstByHash = new Map<string, string>();
+  for (const r of records) {
+    if (!r.contentHash) continue;
+    const first = firstByHash.get(r.contentHash);
+    if (first === undefined) firstByHash.set(r.contentHash, r.filePath);
+    else if (r.status !== "duplicate" || r.error !== first) {
+      r.status = "duplicate";
+      r.error = first;
+      changed = true;
+    }
+  }
+  if (changed) repo.replaceAll(records);
+  await syncStoredFiles(repo, folder.path, records);
+  repo.markScanned(scannedAt);
+  if (changed) emitChange(SCOPE);
+}
+
+export interface StoredPayslip {
+  filePath: string;
+  /** The file's content hash: identifies it for download without putting its path in a URL. */
+  fileId: string;
+  period: string;
+  payDate?: string;
+  employer?: string;
+  layout: string;
+  gross: Money;
+  deductions: Money;
+  irs: Money;
+  socialSecurity: Money;
+  pension: Money;
+  mealCard: Money;
+  netTotal: Money;
+  netBank: Money;
+  lines: (Omit<PayslipLine, "amount"> & { amount: Money })[];
+}
+
+function toStored(record: PayslipRecord): StoredPayslip | undefined {
+  const f = record.figures;
+  if (!f?.period) return undefined;
+  const m = (units: string) => Money.fromMinorUnits(BigInt(units), f.currency);
+  const lines = (JSON.parse(f.linesJson) as { code?: string; label: string; kind: PayslipLine["kind"]; category: PayslipLine["category"]; amount: string }[]).map(
+    (l) => ({ ...l, amount: m(l.amount) }),
+  );
+  return {
+    filePath: record.filePath,
+    fileId: record.contentHash,
+    period: f.period,
+    ...(f.payDate ? { payDate: f.payDate } : {}),
+    ...(f.employer ? { employer: f.employer } : {}),
+    layout: f.layout,
+    gross: m(f.grossMinorUnits),
+    deductions: m(f.deductionsMinorUnits),
+    irs: m(f.irsMinorUnits),
+    socialSecurity: m(f.socialSecurityMinorUnits),
+    pension: m(f.pensionMinorUnits),
+    mealCard: m(f.mealCardMinorUnits),
+    netTotal: m(f.netTotalMinorUnits),
+    netBank: m(f.netBankMinorUnits),
+    lines,
+  };
+}
+
+export interface PayslipProblem {
+  filePath: string;
+  status: Exclude<PayslipStatus, "ok">;
+  /** UnreadableReason for "unreadable", the original file for "duplicate". */
+  detail?: string;
+}
+
+export interface IncomeView {
+  folder?: string;
+  lastScanAt?: string;
+  counts: Record<PayslipStatus, number>;
+  problems: PayslipProblem[];
+  /** Built from the payslips that reconcile with their printed net. */
+  history?: IncomeHistory;
+  /** Every usable payslip, oldest first. */
+  payslips: StoredPayslip[];
+  /** Payslips of the latest month on record (more than one when a bonus came separately). */
+  latest: StoredPayslip[];
+  estimate?: SalaryEstimate;
+  /** Current recurring salary items. */
+  salaryItems: Income[];
+  defaultAccountId?: string;
+}
+
+export async function getIncomeView(): Promise<IncomeView> {
+  await scanPayslips();
+  const db = await getDb();
+  const repo = createSqlitePayslipRepository(db);
+  const folder = await currentFolder();
+  const records = folder ? repo.list() : [];
+  const counts: Record<PayslipStatus, number> = { ok: 0, mismatch: 0, unreadable: 0, duplicate: 0 };
+  const problems: PayslipProblem[] = [];
+  const usable: StoredPayslip[] = [];
+  for (const r of records) {
+    counts[r.status]++;
+    if (r.status === "ok") {
+      const stored = toStored(r);
+      if (stored) usable.push(stored);
+      else problems.push({ filePath: r.filePath, status: "unreadable", detail: "no_period" });
+    } else {
+      problems.push({ filePath: r.filePath, status: r.status, ...(r.error ? { detail: r.error } : {}) });
+    }
+  }
+  usable.sort((a, b) => a.period.localeCompare(b.period) || a.filePath.localeCompare(b.filePath));
+  const history = usable.length > 0 ? buildIncomeHistory(usable as PayslipFiguresInput[], usable[0]!.gross.currency) : undefined;
+  const lastPeriod = usable.at(-1)?.period;
+  const [incomes, accounts] = await Promise.all([listRecurringIncomes(), createSqliteAccountRepository(db).list()]);
+  const estimate = history ? estimateMonthlySalary(history) : undefined;
+  const defaultAccount = accounts.find((a) => a.isDefault && a.active) ?? accounts.find((a) => a.active);
+  return {
+    ...(folder ? { folder: folder.path } : {}),
+    ...(folder?.lastScanAt ? { lastScanAt: folder.lastScanAt } : {}),
+    counts,
+    problems,
+    ...(history ? { history } : {}),
+    payslips: usable,
+    latest: usable.filter((p) => p.period === lastPeriod),
+    ...(estimate ? { estimate } : {}),
+    salaryItems: incomes.filter((i) => i.category === "salary"),
+    ...(defaultAccount ? { defaultAccountId: defaultAccount.id } : {}),
+  };
+}
+
+/**
+ * The original PDF of a payslip: the copy in the database when payslips are stored there,
+ * else the file in the folder. Undefined when the id is unknown, the file is gone or has changed
+ * since it was read, or the stored path would lead outside the folder.
+ */
+export async function readPayslipFile(fileId: string): Promise<{ fileName: string; bytes: Uint8Array } | undefined> {
+  if (!/^[0-9a-f]{64}$/.test(fileId)) return undefined;
+  const folder = await currentFolder();
+  if (!folder) return undefined;
+  const repo = createSqlitePayslipRepository(await getDb());
+  const record = repo.list().find((r) => r.contentHash === fileId && r.status !== "duplicate");
+  if (!record) return undefined;
+  const fileName = record.filePath.split("/").pop()!;
+  const copy = repo.getStorage() === "database" ? repo.getFile(fileId) : undefined;
+  if (copy) return { fileName, bytes: copy };
+  const full = resolve(folder.path, record.filePath);
+  if (!full.startsWith(folder.path + sep)) return undefined;
+  let bytes: Uint8Array;
+  try {
+    bytes = new Uint8Array(await readFile(full));
+  } catch {
+    return undefined;
+  }
+  if (createHash("sha256").update(bytes).digest("hex") !== fileId) return undefined;
+  return { fileName, bytes };
+}
+
+function nextMonthStart(period: string): string {
+  const [y, m] = period.split("-").map(Number) as [number, number];
+  return m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`;
+}
+
+/**
+ * Sets the recurring salary to the payslip estimate: updates the given salary item's
+ * amount, or creates a monthly salary item on the default account from next month on.
+ */
+export async function applySalaryEstimate(incomeId?: string): Promise<void> {
+  const view = await getIncomeView();
+  const estimate = view.estimate;
+  if (!estimate) throw new Error("No payslips to estimate the salary from");
+  const amount = estimate.netBank.toDecimalString();
+  const currency = estimate.netBank.currency;
+  const existing = incomeId ? view.salaryItems.find((i) => i.id === incomeId) : undefined;
+  if (incomeId && !existing) throw new Error("Salary item not found");
+  if (existing) {
+    await updateRecurringIncome(existing.id, {
+      accountId: existing.accountId,
+      amount,
+      currency,
+      // The estimate is a monthly amount.
+      frequency: "monthly",
+      startDate: existing.startDate.toString(),
+      ...(existing.endDate ? { endDate: existing.endDate.toString() } : {}),
+      category: existing.category,
+    });
+  } else {
+    if (!view.defaultAccountId) throw new Error("No account to put the salary in");
+    await createRecurringIncome({
+      accountId: view.defaultAccountId,
+      amount,
+      currency,
+      frequency: "monthly",
+      startDate: nextMonthStart(estimate.basis.at(-1)!),
+      category: "salary",
+    });
+  }
+  emitChange(SCOPE);
+}

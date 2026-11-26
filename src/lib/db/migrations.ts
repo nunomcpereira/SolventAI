@@ -247,4 +247,61 @@ export const MIGRATIONS: Migration[] = [
       );
     `,
   },
+  {
+    id: "0014_import_decision_choice",
+    sql: `
+      ALTER TABLE import_decisions ADD COLUMN kind TEXT;
+      ALTER TABLE import_decisions ADD COLUMN category TEXT;
+    `,
+  },
+  {
+    id: "0015_payslips",
+    sql: `
+      CREATE TABLE payslip_folder (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        path TEXT NOT NULL,
+        last_scan_at TEXT
+      );
+
+      CREATE TABLE payslips (
+        file_path TEXT PRIMARY KEY,
+        file_size INTEGER NOT NULL,
+        file_mtime_ms INTEGER NOT NULL,
+        content_hash TEXT NOT NULL,
+        status TEXT NOT NULL,
+        error TEXT,
+        layout TEXT,
+        period TEXT,
+        pay_date TEXT,
+        employer TEXT,
+        currency TEXT,
+        gross_minor_units TEXT,
+        deductions_minor_units TEXT,
+        irs_minor_units TEXT,
+        social_security_minor_units TEXT,
+        pension_minor_units TEXT,
+        meal_card_minor_units TEXT,
+        net_total_minor_units TEXT,
+        net_bank_minor_units TEXT,
+        lines_json TEXT,
+        scanned_at TEXT NOT NULL
+      );
+
+      CREATE INDEX idx_payslips_period ON payslips(period);
+    `,
+  },
+  {
+    id: "0016_payslip_storage",
+    sql: `
+      CREATE TABLE payslip_settings (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        storage TEXT NOT NULL
+      );
+
+      CREATE TABLE payslip_files (
+        content_hash TEXT PRIMARY KEY,
+        bytes BLOB NOT NULL
+      );
+    `,
+  },
 ];

@@ -9,7 +9,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("./seed.js", () => ({ ensureSeeded: async () => {} }));
 
 import { getDb } from "./db.js";
-import { importStatement, getProposals, applyProposals, dismissProposal, restoreProposal, BankImportError, deleteImport } from "./bankImportService.js";
+import { importStatement, getProposals, applyProposals, dismissProposal, restoreProposal, BankImportError, deleteImport, getActualVsPlan } from "./bankImportService.js";
 import { createSqliteAccountRepository, createSqliteRecurringTransferRepository, createSqliteExpenseRepository } from "../db/repositories/index.js";
 import { parseAccount } from "../../domain/accounts/account.js";
 
@@ -76,5 +76,25 @@ describe("bankImportService", () => {
 
     await deleteImport(importId);
     expect((await getProposals("cgd")).transactionCount).toBe(0);
+  });
+
+  it("compares real spending with the plan, leaving out own transfers and income", async () => {
+    expect((await getActualVsPlan()).comparison).toBeUndefined();
+    await importStatement({ fileName: "m.csv", bytes: fixture(), updateBalance: false });
+    await applyProposals("cgd", [
+      { key: "r:d:OperadoraTelecom", kind: "expense", amount: "39.99", frequency: "monthly", category: "utilities", startDate: "2026-02-05" },
+    ]);
+    const view = await getActualVsPlan();
+    expect(view.accountNames).toEqual(["CGD"]);
+    const c = view.comparison!;
+    // History 2026-01-01 .. 2026-03-14: January and February complete, March running.
+    expect(c.months.map((m) => [m.month, m.complete, m.total.toDecimalString()])).toEqual([
+      ["2026-01", true, "0.00"],
+      ["2026-02", true, "40.00"], // telecom 39.99 + 0.01 fee; the 100 savings transfer is not spending
+      ["2026-03", false, "45.10"], // groceries; again no savings transfer
+    ]);
+    const utilities = c.categories.find((x) => x.category === "utilities")!;
+    expect(utilities.plan.toDecimalString()).toBe("39.99");
+    expect(utilities.averageActual.toDecimalString()).toBe("20.00"); // (0 + 39.99) / 2, rounded half-even
   });
 });

@@ -8,6 +8,7 @@ test.describe("Navigation", () => {
     { path: "/en/accounts", heading: "Income and balances" },
     { path: "/en/loans", heading: "Loans" },
     { path: "/en/upload", heading: "Upload contract" },
+    { path: "/en/income", heading: "Payslips" },
     { path: "/en/simulation", heading: "Simulation" },
     { path: "/en/settings", heading: "Settings" },
   ];

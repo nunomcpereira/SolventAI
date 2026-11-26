@@ -20,6 +20,8 @@ export default defineConfig({
     env: {
       NEXT_DIST_DIR: ".next-e2e",
       SOLVENT_DB_PATH: "./data/e2e-test.db",
+      // Never fall back to a real payslip folder from .env.local in tests.
+      SOLVENT_PAYSLIP_FOLDER: "",
     },
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],

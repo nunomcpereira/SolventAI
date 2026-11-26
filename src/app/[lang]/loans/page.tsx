@@ -23,6 +23,8 @@ import { EXPENSE_CATEGORIES } from "../../../domain/expenses/expense.js";
 import { listRecurringExpenses } from "../../../lib/services/recurringItemsService.js";
 import { getExpenseStats } from "../../../lib/services/expenseStatsService.js";
 import { ExpenseOverview } from "../../../components/loans/ExpenseOverview.js";
+import { ActualVsPlanSection } from "../../../components/loans/ActualVsPlanSection.js";
+import { getActualVsPlan } from "../../../lib/services/bankImportService.js";
 import { serializeLoan } from "../../../domain/loans/loan.js";
 import { PrepaymentOptimizerCard } from "../../../components/loans/PrepaymentOptimizerCard.js";
 import {
@@ -51,7 +53,7 @@ export default async function LoansPage({
   const { lang } = await params;
   if (!isSupportedLanguage(lang)) notFound();
   const dict = getDictionary(lang);
-  const [today, summaries, accounts, contractDocuments, settings, expenses, expenseStats] = await Promise.all([
+  const [today, summaries, accounts, contractDocuments, settings, expenses, expenseStats, actualVsPlan] = await Promise.all([
     appTodayIso(),
     listLoanSummaries(),
     getAvailableAccountsForLoanSelect(),
@@ -59,6 +61,7 @@ export default async function LoansPage({
     getSettings(),
     listRecurringExpenses(),
     getExpenseStats(),
+    getActualVsPlan(),
   ]);
   const loanCategoryOptions = getLoanCategoryOptions(settings);
   const loanCategoryLabelMap = new Map(loanCategoryOptions.map((option) => [option.value, option.label]));
@@ -668,6 +671,8 @@ export default async function LoansPage({
           </div>
         )}
       </div>
+
+      <ActualVsPlanSection view={actualVsPlan} dict={dict} lang={lang} />
     </div>
   );
 }

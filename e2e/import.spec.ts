@@ -23,6 +23,13 @@ test.describe("Bank import", () => {
     await page.getByRole("button", { name: "Import movements" }).click();
     await expect(page.getByRole("status").filter({ hasText: "imported" })).toContainText("7 movements read, 0 new (7 already imported).");
 
+    // The loans page compares the imported movements with the plan.
+    await page.goto("/en/loans");
+    const comparison = page.locator("section").filter({ has: page.getByRole("heading", { name: "Planned vs. actual" }) });
+    await expect(comparison.getByRole("rowheader", { name: "Total" })).toBeVisible();
+    await comparison.getByRole("button", { name: /^Average \(\d+ months\)$/ }).click();
+    await page.goto("/en/import");
+
     // One at a time: each delete reloads the list, so wait for it before the next click.
     const deleteButtons = page.getByRole("button", { name: "Delete import: cgd-sample.csv" });
     await expect(deleteButtons).toHaveCount(2);

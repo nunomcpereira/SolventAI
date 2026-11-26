@@ -17,10 +17,14 @@ import { IsoDate } from "../../engine/dates/isoDate.js";
 import { type Frequency } from "../../engine/dates/frequency.js";
 import { decodeStatementBytes, StatementParseError, type ParsedStatement } from "../../engine/bankImport/statement.js";
 import { parseStatement } from "../../engine/bankImport/parseStatement.js";
-import { detectRecurring, type Proposal, type ProposalKind } from "../../engine/bankImport/recurrence.js";
+import { analyzeHistory, type Proposal, type ProposalKind } from "../../engine/bankImport/recurrence.js";
 import { getLoanSchedule, periodsElapsedBefore, MissingRateDataError } from "./loanService.js";
 import { createRecurringExpense, createRecurringIncome, updateRecurringExpense, updateRecurringIncome } from "./recurringItemsService.js";
 import { createRecurringTransfer, updateRecurringTransfer } from "./recurringTransfersService.js";
+import { getSettings } from "./settingsService.js";
+import { convertMoneyToCurrency } from "./exchangeRateService.js";
+import { computeExpenseAllocation, type AllocationItem } from "../../engine/metrics/expenseAllocation.js";
+import { compareActualToPlan, type ActualVsPlan, type SpendingMovement } from "../../engine/metrics/actualVsPlan.js";
 
 export type ImportErrorCode = "unknown_format" | "no_rows" | "bad_row" | "no_account" | "currency_mismatch" | "empty_file";
 
@@ -209,8 +213,8 @@ export interface ProposalsView {
   unmatchedExisting: ExistingItemSummary[];
 }
 
-/** Runs recurrence detection over every movement imported for `accountId`. */
-export async function getProposals(accountId: string): Promise<ProposalsView> {
+/** Everything the analysis of one account's imported movements needs, loaded once. */
+async function loadAccountAnalysis(accountId: string) {
   const db = await getDb();
   const repo = createSqliteBankImportRepository(db);
   const [accounts, loans, expenses, incomes, transfers] = await Promise.all([
@@ -224,8 +228,10 @@ export async function getProposals(accountId: string): Promise<ProposalsView> {
   const records = repo.listTransactions(accountId);
   const imports = repo.listImports(accountId);
   const loanNames = Object.fromEntries(loans.map((l) => [l.id, l.name]));
-  const empty: ProposalsView = { accountId, transactionCount: 0, proposals: [], dismissed: [], acceptedCount: 0, loanNames, unmatchedExisting: [] };
-  if (!account || records.length === 0) return empty;
+  const accountExpenses = expenses.filter((e) => e.accountId === accountId);
+  const accountIncomes = incomes.filter((i) => i.accountId === accountId);
+  const base = { repo, account, records, loanNames, accountExpenses, accountIncomes };
+  if (!account || records.length === 0) return { ...base, analysis: undefined };
 
   const asOf = imports.map((i) => i.periodEnd ?? "").filter(Boolean).sort().pop() ?? records[records.length - 1]!.bookingDate;
   const historyStart = imports.map((i) => i.periodStart ?? "").filter(Boolean).sort()[0] ?? records[0]!.bookingDate;
@@ -241,11 +247,8 @@ export async function getProposals(accountId: string): Promise<ProposalsView> {
     }
   }
 
-  const accountExpenses = expenses.filter((e) => e.accountId === accountId);
-  const accountIncomes = incomes.filter((i) => i.accountId === accountId);
   const accountTransfers = transfers.filter((t) => t.fromAccountId === accountId);
-
-  const all = detectRecurring({
+  const analysis = analyzeHistory({
     accountId,
     currency: account.currency,
     transactions: records.map((r) => ({
@@ -265,6 +268,18 @@ export async function getProposals(accountId: string): Promise<ProposalsView> {
     ],
     existingTransfers: accountTransfers.map((t) => ({ id: t.id, fromAccountId: t.fromAccountId, toAccountId: t.toAccountId, amount: t.amount, frequency: t.frequency })),
   });
+  return { ...base, analysis, asOf, historyStart };
+}
+
+/** Runs recurrence detection over every movement imported for `accountId`. */
+export async function getProposals(accountId: string): Promise<ProposalsView> {
+  const loaded = await loadAccountAnalysis(accountId);
+  const { repo, records, loanNames, accountExpenses, accountIncomes, analysis } = loaded;
+  if (!analysis) {
+    return { accountId, transactionCount: 0, proposals: [], dismissed: [], acceptedCount: 0, loanNames, unmatchedExisting: [] };
+  }
+  const { asOf, historyStart } = loaded;
+  const all = analysis.proposals;
 
   const decisions = repo.listDecisions(accountId);
   const matched = new Set(all.map((p) => p.matchId).filter((id): id is string => id !== undefined));
@@ -316,6 +331,8 @@ export async function applyProposals(accountId: string, choices: readonly Propos
   for (const choice of choices) {
     const common = { amount: choice.amount, frequency: choice.frequency, startDate: choice.startDate };
     let itemId: string | undefined;
+    // What the movements of this proposal count as from now on (see getActualVsPlan).
+    let chosenCategory: string | undefined;
     if (choice.kind === "transfer") {
       if (!choice.toAccountId || choice.toAccountId === accountId) continue;
       const input = { ...common, fromAccountId: accountId, toAccountId: choice.toAccountId, ...(choice.description ? { description: choice.description } : {}) };
@@ -338,8 +355,10 @@ export async function applyProposals(accountId: string, choices: readonly Propos
             category: existing.category,
           })
         ).id;
+        chosenCategory = existing.category;
       } else {
         itemId = (await createRecurringExpense({ ...common, accountId, currency: account.currency, category })).id;
+        chosenCategory = category;
       }
     } else {
       if (choice.updateId) {
@@ -360,7 +379,10 @@ export async function applyProposals(accountId: string, choices: readonly Propos
         itemId = (await createRecurringIncome({ ...common, accountId, currency: account.currency, category: choice.category || "other" })).id;
       }
     }
-    repo.setDecision(accountId, choice.key, "accepted", now);
+    repo.setDecision(accountId, choice.key, "accepted", now, {
+      kind: choice.kind,
+      ...(chosenCategory !== undefined ? { category: chosenCategory } : {}),
+    });
     // Remembered so the item isn't later listed as "not accounted for by any proposal".
     repo.setDecision(accountId, `item:${itemId}`, "accepted", now);
     applied++;
@@ -391,4 +413,77 @@ export async function dismissProposal(accountId: string, key: string): Promise<v
 
 export async function restoreProposal(accountId: string, key: string): Promise<void> {
   createSqliteBankImportRepository(await getDb()).clearDecision(accountId, key);
+}
+
+export interface ActualVsPlanView {
+  /** Accounts whose imported movements are compared (the plan covers the same accounts). */
+  accountNames: string[];
+  /** The spending movements behind the comparison, for drilling into a category. */
+  movements: SpendingMovement[];
+  historyStart?: string;
+  asOf?: string;
+  comparison?: ActualVsPlan;
+}
+
+/**
+ * Real spending from imported movements vs. the configured recurring expenses, per
+ * month and category, in the base currency. Movements are classified as the proposals
+ * saw them (own-account transfers, loan instalments and income left out); for accepted
+ * proposals the kind/category the user chose wins. Only accounts with imported
+ * statements count, on both sides.
+ */
+export async function getActualVsPlan(): Promise<ActualVsPlanView> {
+  const db = await getDb();
+  const repo = createSqliteBankImportRepository(db);
+  const [settings, accounts, today] = await Promise.all([getSettings(), createSqliteAccountRepository(db).list(), appTodayIso()]);
+  const currency = settings.baseCurrency;
+  const imported = accounts.filter((a) => a.active && repo.listImports(a.id).length > 0);
+  if (imported.length === 0) return { accountNames: [], movements: [] };
+
+  const movements: SpendingMovement[] = [];
+  const planItems: AllocationItem[] = [];
+  let historyStart: string | undefined;
+  let asOf: string | undefined;
+  for (const account of imported) {
+    const loaded = await loadAccountAnalysis(account.id);
+    if (!loaded.analysis) continue;
+    if (historyStart === undefined || loaded.historyStart < historyStart) historyStart = loaded.historyStart;
+    if (asOf === undefined || loaded.asOf > asOf) asOf = loaded.asOf;
+    const choices = loaded.repo.listChoices(account.id);
+    for (const record of loaded.records) {
+      const cls = loaded.analysis.movements.get(record.id);
+      if (!cls) continue;
+      const chosen = cls.proposalKey ? choices.get(cls.proposalKey) : undefined;
+      const kind = chosen?.kind ?? cls.kind;
+      if (kind !== "expense") continue;
+      const amount = Money.fromMinorUnits(BigInt(record.amountMinorUnits), record.currency);
+      if (!amount.isNegative()) continue;
+      movements.push({
+        date: IsoDate.fromString(record.bookingDate),
+        amount: record.currency === currency ? amount.abs() : await convertMoneyToCurrency(amount.abs(), currency),
+        category: chosen?.category ?? cls.category ?? "other",
+        description: record.description,
+      });
+    }
+    for (const e of loaded.accountExpenses) planItems.push({ ...e, amount: await convertMoneyToCurrency(e.amount, currency) });
+  }
+  if (historyStart === undefined || asOf === undefined) return { accountNames: imported.map((a) => a.name), movements };
+
+  const plan = computeExpenseAllocation(planItems, currency, IsoDate.fromString(today)).categories.map((c) => ({
+    category: c.category,
+    monthly: c.monthly,
+  }));
+  return {
+    accountNames: imported.map((a) => a.name),
+    movements,
+    historyStart,
+    asOf,
+    comparison: compareActualToPlan({
+      currency,
+      movements,
+      plan,
+      historyStart: IsoDate.fromString(historyStart),
+      asOf: IsoDate.fromString(asOf),
+    }),
+  };
 }

@@ -14,6 +14,9 @@ import { getAuditLog } from "../../../lib/services/auditService.js";
 import { AuditLogList } from "../../../components/audit/AuditLogList.js";
 import { restoreAuditVersionAction } from "./audit/actions.js";
 import { BackupPanel } from "../../../components/settings/BackupPanel.js";
+import { getPayslipFolderSetting } from "../../../lib/services/payslipService.js";
+import { UploadSubmitButton } from "../../../components/upload/UploadSubmitButton.js";
+import { clearPayslipFolderAction, setPayslipFolderAction, setPayslipStorageAction } from "../income/actions.js";
 
 const REGISTERED_CURRENCIES = ["EUR", "USD", "GBP", "CHF", "JPY", "KWD"] as const;
 const APP_VERSION = "0.1.0";
@@ -27,13 +30,14 @@ export default async function SettingsPage({
   searchParams,
 }: {
   params: Promise<{ lang: string }>;
-  searchParams: Promise<{ restored?: string }>;
+  searchParams: Promise<{ restored?: string; payslips?: string; payslipsError?: string }>;
 }) {
   const { lang } = await params;
   if (!isSupportedLanguage(lang)) notFound();
   const dict = getDictionary(lang);
-  const { restored } = await searchParams;
-  const [settings, theme, audit] = await Promise.all([getSettings(), getTheme(), getAuditLog({ limit: 8 })]);
+  const { restored, payslips, payslipsError } = await searchParams;
+  const [settings, theme, audit, payslipFolder] = await Promise.all([getSettings(), getTheme(), getAuditLog({ limit: 8 }), getPayslipFolderSetting()]);
+  const ti = dict.income;
   const boundAction = saveSettingsAction.bind(null, lang);
 
   // Truthful, not decorative: only claim "100% offline" when it's actually the case
@@ -61,6 +65,11 @@ export default async function SettingsPage({
               <li>
                 <a className="block py-1.5 text-on-surface-variant hover:text-on-surface hover:underline underline-offset-4 decoration-1 text-label-md" href="#security">
                   {dict.settings.security}
+                </a>
+              </li>
+              <li>
+                <a className="block py-1.5 text-on-surface-variant hover:text-on-surface hover:underline underline-offset-4 decoration-1 text-label-md" href="#payslips">
+                  {ti.settingsTitle}
                 </a>
               </li>
               <li>
@@ -289,6 +298,67 @@ export default async function SettingsPage({
               {dict.settings.save}
             </button>
           </form>
+
+          <Section id="payslips" title={ti.settingsTitle}>
+            {payslipsError ? (
+              <p role="alert" className="text-label-md text-status-danger">{(ti.errors as Record<string, string>)[payslipsError] ?? ti.errors.generic}</p>
+            ) : payslips === "saved" || payslips === "storage" ? (
+              <p role="status" className="text-label-md text-status-healthy">{payslips === "saved" ? ti.saved : ti.storageSaved}</p>
+            ) : null}
+            <form action={setPayslipFolderAction.bind(null, lang)} className="flex flex-col gap-stack-sm">
+              <FieldRow label={ti.folderLabel} help={ti.folderHint}>
+                <input
+                  type="text"
+                  name="folder"
+                  required
+                  defaultValue={payslipFolder.folder ?? (payslipFolder.disabled ? "" : (payslipFolder.defaultFolder ?? ""))}
+                  placeholder={payslipFolder.defaultFolder ?? "~/Payslips"}
+                  spellCheck={false}
+                  autoComplete="off"
+                  className="border border-outline-variant rounded-lg px-3 py-2 font-mono text-body-md bg-surface text-on-surface focus:outline-none focus:border-primary min-w-0"
+                />
+              </FieldRow>
+              {payslipFolder.defaultFolder ? (
+                <p className="text-label-sm text-on-surface-variant">{ti.defaultHint.replace("{path}", payslipFolder.defaultFolder)}</p>
+              ) : null}
+              {payslipFolder.disabled ? <p className="text-label-sm text-on-surface-variant">{ti.off}</p> : null}
+              <div className="flex flex-wrap items-center gap-2">
+                <UploadSubmitButton label={ti.folderSave} pendingLabel={ti.reading} />
+                {payslipFolder.folder ? (
+                  <button
+                    type="submit"
+                    formAction={clearPayslipFolderAction.bind(null, lang)}
+                    formNoValidate
+                    className="text-label-md px-3 py-2 rounded-sm border border-outline-variant text-on-surface hover:border-primary hover:text-primary transition-colors"
+                  >
+                    {ti.disconnect}
+                  </button>
+                ) : null}
+              </div>
+            </form>
+            <form action={setPayslipStorageAction.bind(null, lang)} className="flex flex-col gap-stack-sm">
+              <fieldset className="flex flex-col gap-2">
+                <legend className="text-label-sm text-on-surface-variant mb-1">{ti.storageTitle}</legend>
+                {(["reference", "database"] as const).map((option) => (
+                  <label key={option} className="flex items-start gap-2 text-body-md text-on-surface">
+                    <input type="radio" name="storage" value={option} defaultChecked={payslipFolder.storage === option} className="mt-1 w-4 h-4 accent-primary" />
+                    <span className="flex flex-col">
+                      {option === "reference" ? ti.storageReference : ti.storageDatabase}
+                      <span className="text-label-sm text-on-surface-variant">{option === "reference" ? ti.storageReferenceHint : ti.storageDatabaseHint}</span>
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
+              {payslipFolder.storedFiles.count > 0 ? (
+                <p className="text-label-sm text-on-surface-variant">
+                  {ti.storedFiles.replace("{count}", String(payslipFolder.storedFiles.count)).replace("{size}", (payslipFolder.storedFiles.bytes / (1024 * 1024)).toLocaleString(lang, { maximumFractionDigits: 1 }) + " MB")}
+                </p>
+              ) : null}
+              <div>
+                <UploadSubmitButton label={ti.storageSave} pendingLabel={ti.reading} />
+              </div>
+            </form>
+          </Section>
 
           <Section id="appearance" title={dict.common.theme}>
             <ThemeSelect

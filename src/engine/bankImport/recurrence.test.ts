@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { IsoDate } from "../dates/isoDate.js";
 import { Money } from "../money/money.js";
-import { detectRecurring, type DetectionInput, type HistoryTransaction, type Proposal } from "./recurrence.js";
+import { analyzeHistory, detectRecurring, type DetectionInput, type HistoryTransaction, type Proposal } from "./recurrence.js";
 
 const eur = (v: string) => Money.fromDecimalString(v, "EUR");
 let seq = 0;
@@ -150,5 +150,36 @@ describe("detectRecurring — annual and averages", () => {
   it("is deterministic", () => {
     const history = [...monthly("2025-11-02", 13, "NOS", () => "-44.90"), tx("2026-01-05", "CONTINENTE", "-80")];
     expect(JSON.stringify(run(history))).toBe(JSON.stringify(run([...history].reverse())));
+  });
+});
+
+describe("analyzeHistory — movement classification", () => {
+  it("classifies every movement the way the proposals see it", () => {
+    const nos = monthly("2025-11-02", 13, "NOS Comunicacoes", () => "-44.90");
+    const loan = monthly("2025-11-05", 13, "COBRANCA PRESTACAO", () => "-650.00");
+    const savings = monthly("2025-11-09", 13, "TRF POUP PROGRAMADA", () => "-100");
+    const salary = monthly("2025-11-25", 12, "TRF EMPRESA", () => "3210.00");
+    const oneOff = tx("2026-03-03", "CONTINENTE", "-80");
+    const revolut = tx("2026-04-04", "REVOLUT**1234*", "-60");
+    const { movements } = analyzeHistory({
+      accountId: "checking",
+      currency: "EUR",
+      transactions: [...nos, ...loan, ...savings, ...salary, oneOff, revolut],
+      asOf: IsoDate.fromString("2026-11-14"),
+      otherAccounts: [
+        { id: "savings", name: "Poupança", type: "savings" },
+        { id: "revolut", name: "Revolut", type: "other" },
+      ],
+      loanPayments: [{ loanId: "loan-1", name: "Mortgage", amount: eur("650.00") }],
+      existingItems: [],
+      existingTransfers: [],
+    });
+    expect(movements.get(nos[0]!.id)).toMatchObject({ kind: "expense", category: "utilities", proposalKey: expect.stringContaining("NOS") });
+    expect(movements.get(loan[0]!.id)?.kind).toBe("loan");
+    expect(movements.get(savings[0]!.id)?.kind).toBe("transfer");
+    expect(movements.get(salary[0]!.id)?.kind).toBe("income");
+    expect(movements.get(oneOff.id)).toMatchObject({ kind: "expense", category: "food" });
+    expect(movements.get(revolut.id)?.kind).toBe("transfer");
+    expect(movements.size).toBe(13 + 13 + 13 + 12 + 2);
   });
 });
