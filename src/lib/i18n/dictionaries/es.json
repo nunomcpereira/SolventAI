@@ -272,6 +272,8 @@
     "edit": "Editar",
     "noEventsYet": "Aún no hay eventos.",
     "scenarioEvents": "Eventos del escenario",
+    "orphanEvent": "Ignorado: el elemento de este evento ya no existe. Edítalo o bórralo.",
+    "liquidityLegend": "Liquidez — {name}",
     "incomeLegend": "Ingresos",
     "dtiShortLabel": "DTI",
     "accountBalancesTitle": "Saldos de cuentas",

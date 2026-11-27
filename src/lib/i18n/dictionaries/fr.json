@@ -272,6 +272,8 @@
     "edit": "Modifier",
     "noEventsYet": "Aucun événement pour l'instant.",
     "scenarioEvents": "Événements du scénario",
+    "orphanEvent": "Ignoré : l'élément de cet événement n'existe plus. Modifiez-le ou supprimez-le.",
+    "liquidityLegend": "Liquidité — {name}",
     "incomeLegend": "Revenus",
     "dtiShortLabel": "DTI",
     "accountBalancesTitle": "Soldes des comptes",

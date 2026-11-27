@@ -376,24 +376,26 @@ export async function runScenarioAgainstBase(
         const prepaymentEvent = rawEvents.find(
           (e) => e.payload.type === "prepayment" && e.payload.loanId === loan.id,
         );
-        const rateChangeEvent = rawEvents.find(
-          (e) => e.payload.type === "rate_change" && e.payload.loanId === loan.id,
+        // Every rate change on this loan, in date order: each applies from its own period
+        // until the next one (e.g. Euribor up in 2027, back down in 2029).
+        const indexRateOverride: IndexRateOverride[] = rawEvents.flatMap((e) =>
+          e.payload.type === "rate_change" && e.payload.loanId === loan.id
+            ? [
+                {
+                  index: e.payload.index,
+                  fromPeriod: loanPeriodOffset + simulationPeriodsElapsedBefore(horizonStart, e.date) + 1,
+                  newAnnualValue: e.payload.newAnnualValue,
+                },
+              ]
+            : [],
         );
-        const indexRateOverride: IndexRateOverride | undefined =
-          rateChangeEvent && rateChangeEvent.payload.type === "rate_change"
-            ? {
-                index: rateChangeEvent.payload.index,
-                fromPeriod: loanPeriodOffset + simulationPeriodsElapsedBefore(horizonStart, rateChangeEvent.date) + 1,
-                newAnnualValue: rateChangeEvent.payload.newAnnualValue,
-              }
-            : undefined;
         const fullLoanSchedule =
           prepaymentEvent && prepaymentEvent.payload.type === "prepayment"
             ? computeLoanPrepayment(loan, {
                 periodsElapsed: loanPeriodOffset + simulationPeriodsElapsedBefore(horizonStart, prepaymentEvent.date),
                 prepaymentAmount: prepaymentEvent.payload.amount,
                 strategy: prepaymentEvent.payload.strategy,
-                ...(indexRateOverride ? { indexRateOverride } : {}),
+                ...(indexRateOverride.length > 0 ? { indexRateOverride } : {}),
               }).newSchedule
             : getLoanSchedule(loan, undefined, indexRateOverride);
         const schedule = alignLoanScheduleToSimulation(fullLoanSchedule, loanPeriodOffset, totalMonths);

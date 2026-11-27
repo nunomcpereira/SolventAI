@@ -72,6 +72,7 @@ export function ComparisonChart({
   currentDebtLabel,
   ratePercentLabel,
   effortRatePercentLabel,
+  liquidityLegend,
   events,
   actual,
   actualLabel,
@@ -91,6 +92,9 @@ export function ComparisonChart({
   currentDebtLabel: string;
   ratePercentLabel: string;
   effortRatePercentLabel: string;
+  /** Legend name for a liquidity line, "{name}" replaced with the scenario's name, so the
+   * lines read as the balance across accounts rather than just a scenario name. */
+  liquidityLegend?: string;
   events?: ChartEventMarker[];
   /** Sparse real-balance checkpoints, overlaid on the same liquidity axis wherever their
    * date matches a plotted month — see historyReplayService.computeHistoricalProjection. */
@@ -140,6 +144,7 @@ export function ComparisonChart({
     };
   });
   const monthLabelByIndex = new Map(points.map((p) => [p.month, p.monthLabel]));
+  const liquidityName = (name: string) => (liquidityLegend ? liquidityLegend.replace("{name}", name) : name);
 
   return (
     <div className="relative">
@@ -205,8 +210,8 @@ export function ComparisonChart({
             }
           />
         ))}
-        <Line yAxisId="liquidity" type="monotone" dataKey="base" name={baseLabel} stroke={CHART.muted} strokeWidth={2} dot={false} />
-        <Line yAxisId="liquidity" type="monotone" dataKey="scenario" name={scenarioLabel} stroke={CHART.accent} strokeWidth={2.25} dot={false} />
+        <Line yAxisId="liquidity" type="monotone" dataKey="base" name={liquidityName(baseLabel)} stroke={CHART.muted} strokeWidth={2} dot={false} />
+        <Line yAxisId="liquidity" type="monotone" dataKey="scenario" name={liquidityName(scenarioLabel)} stroke={CHART.accent} strokeWidth={3} dot={false} />
         <Line yAxisId="liquidity" type="monotone" dataKey="debt" name={currentDebtLabel} stroke={CHART.debt} strokeWidth={2} dot={false} />
         {actualLabel ? (
           <Line yAxisId="liquidity" type="linear" dataKey="actual" name={actualLabel} stroke={CHART.actual} strokeWidth={1.5} dot={{ r: 3, strokeWidth: 1.5, fill: CHART.dotFill }} connectNulls />

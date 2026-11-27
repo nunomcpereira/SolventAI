@@ -23,15 +23,20 @@ export interface IndexRateOverride {
   newAnnualValue: Decimal;
 }
 
-export function loanAnnualRateForPeriod(loan: Loan, override?: IndexRateOverride): (periodIndex: number) => Decimal {
+/** One override, or several (e.g. Euribor up in 2027, back down in 2029): from each
+ * one's `fromPeriod` the latest one that has started applies. */
+export type IndexRateOverrides = IndexRateOverride | readonly IndexRateOverride[];
+
+export function loanAnnualRateForPeriod(loan: Loan, overrides?: IndexRateOverrides): (periodIndex: number) => Decimal {
+  const list = overrides === undefined ? [] : Array.isArray(overrides) ? (overrides as readonly IndexRateOverride[]) : [overrides as IndexRateOverride];
+  const sorted = [...list].sort((a, b) => a.fromPeriod - b.fromPeriod);
   return (periodIndex: number): Decimal => {
     if (loan.rate.type === "fixed") {
       return loan.rate.annualRate;
     }
-    const indexRate =
-      override !== undefined && override.index === loan.rate.index && periodIndex >= override.fromPeriod
-        ? override.newAnnualValue
-        : loan.rate.currentIndexRate;
+    const rate = loan.rate;
+    const override = sorted.filter((o) => o.index === rate.index && periodIndex >= o.fromPeriod).at(-1);
+    const indexRate = override ? override.newAnnualValue : rate.currentIndexRate;
     if (loan.rate.type === "variable") {
       return indexRate.add(loan.rate.spread);
     }
@@ -42,7 +47,7 @@ export function loanAnnualRateForPeriod(loan: Loan, override?: IndexRateOverride
   };
 }
 
-export function buildLoanScheduleInput(loan: Loan, indexRateOverride?: IndexRateOverride) {
+export function buildLoanScheduleInput(loan: Loan, indexRateOverride?: IndexRateOverrides) {
   return {
     principal: loan.principal,
     startDate: loan.startDate,
@@ -66,7 +71,7 @@ export function buildLoanScheduleInput(loan: Loan, indexRateOverride?: IndexRate
  * the stored index value (e.g. Euribor) plus spread when fixing timelines are not
  * managed in-app.
  */
-export function getLoanSchedule(loan: Loan, maxPeriods?: number, indexRateOverride?: IndexRateOverride): AmortizationEntry[] {
+export function getLoanSchedule(loan: Loan, maxPeriods?: number, indexRateOverride?: IndexRateOverrides): AmortizationEntry[] {
   const fullSchedule = generateAmortizationSchedule(buildLoanScheduleInput(loan, indexRateOverride));
 
   return maxPeriods === undefined ? fullSchedule : fullSchedule.slice(0, maxPeriods);
@@ -92,7 +97,7 @@ export function periodsElapsedBefore(loan: Loan, date: IsoDate): number {
  */
 export function computeLoanPrepayment(
   loan: Loan,
-  params: { periodsElapsed: number; prepaymentAmount: Money; strategy: PrepaymentStrategy; indexRateOverride?: IndexRateOverride },
+  params: { periodsElapsed: number; prepaymentAmount: Money; strategy: PrepaymentStrategy; indexRateOverride?: IndexRateOverrides },
 ): PrepaymentResult {
   return applyPrepayment({
     originalSchedule: buildLoanScheduleInput(loan, params.indexRateOverride),

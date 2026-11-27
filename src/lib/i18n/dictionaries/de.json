@@ -272,6 +272,8 @@
     "edit": "Bearbeiten",
     "noEventsYet": "Noch keine Ereignisse.",
     "scenarioEvents": "Szenario-Ereignisse",
+    "orphanEvent": "Ignoriert: Das Element dieses Ereignisses existiert nicht mehr. Bearbeiten oder löschen.",
+    "liquidityLegend": "Liquidität — {name}",
     "incomeLegend": "Einkommen",
     "dtiShortLabel": "DTI",
     "accountBalancesTitle": "Kontostände",

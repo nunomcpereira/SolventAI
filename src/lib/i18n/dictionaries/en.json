@@ -272,6 +272,8 @@
     "edit": "Edit",
     "noEventsYet": "No events yet.",
     "scenarioEvents": "Scenario events",
+    "orphanEvent": "Ignored: this event's item no longer exists. Edit or delete it.",
+    "liquidityLegend": "Liquidity — {name}",
     "incomeLegend": "Income",
     "dtiShortLabel": "DTI",
     "accountBalancesTitle": "Account balances",

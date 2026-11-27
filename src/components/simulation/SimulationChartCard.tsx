@@ -105,6 +105,7 @@ export function SimulationChartCard({
   expensesLabel,
   ratePercentLabel,
   effortRatePercentLabel,
+  liquidityLegend,
   events,
   actual,
   actualLabel,
@@ -146,6 +147,7 @@ export function SimulationChartCard({
   expensesLabel: string;
   ratePercentLabel: string;
   effortRatePercentLabel: string;
+  liquidityLegend?: string;
   events: ChartEventMarker[];
   actual?: { date: string; totalLiquidity: string }[];
   actualLabel?: string;
@@ -310,6 +312,7 @@ export function SimulationChartCard({
             currentDebtLabel={currentDebtLabel}
             ratePercentLabel={ratePercentLabel}
             effortRatePercentLabel={effortRatePercentLabel}
+            {...(liquidityLegend ? { liquidityLegend } : {})}
             events={events}
             {...(actual ? { actual } : {})}
             {...(actualLabel ? { actualLabel } : {})}

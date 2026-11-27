@@ -83,6 +83,32 @@ function describeEvent(event: SimulationEvent, ctx: EventDescriptionContext): st
   }
 }
 
+/** Whether the account/income/expense/loan an event points at still exists — the
+ * simulation skips events whose item was removed, so the list must say so. */
+function eventTargetExists(event: SimulationEvent, ctx: EventDescriptionContext): boolean {
+  const { payload } = event;
+  const has = (list: { id: string }[], id: string) => list.some((x) => x.id === id);
+  switch (payload.type) {
+    case "one_time_expense":
+    case "one_time_income":
+      return has(ctx.accounts, payload.accountId);
+    case "income_change":
+      return has(ctx.incomes, payload.incomeId);
+    case "expense_change":
+      return has(ctx.expenses, payload.expenseId);
+    case "prepayment":
+      return has(ctx.loans, payload.loanId) && has(ctx.accounts, payload.sourceAccountId);
+    case "rate_change":
+      return has(ctx.loans, payload.loanId);
+    case "account_transfer":
+      return has(ctx.accounts, payload.fromAccountId) && has(ctx.accounts, payload.toAccountId);
+    case "balance_override":
+      return has(ctx.accounts, payload.accountId);
+    default:
+      return true;
+  }
+}
+
 function eventFormInitial(event: SimulationEvent): EventEntryFormInitial {
   const { payload } = event;
   const base = { eventId: event.id, date: event.date.toString() };
@@ -353,6 +379,7 @@ export default async function SimulationPage({
           expensesLabel={dict.simulation.expensesLegend}
           ratePercentLabel={dict.simulation.ratePercentLabel}
           effortRatePercentLabel={dict.simulation.dtiShortLabel}
+          liquidityLegend={dict.simulation.liquidityLegend}
           events={eventMarkers}
           actual={result.actualLiquidity}
           actualLabel={dict.dashboard.balanceDriftActual}
@@ -473,6 +500,11 @@ export default async function SimulationPage({
                       <div className="flex flex-col">
                         <span className="text-body-md text-on-surface">{describeEvent(event, eventDescriptionCtx)}</span>
                         <span className="eyebrow">{formatDate(event.date.toString(), lang)}</span>
+                        {eventTargetExists(event, eventDescriptionCtx) ? null : (
+                          <span className="text-label-sm text-status-danger" data-testid="orphan-event">
+                            {dict.simulation.orphanEvent}
+                          </span>
+                        )}
                       </div>
                       <div className="flex items-center gap-3 shrink-0">
                         <a href={`?scenarioId=${selected.id}&editEventId=${event.id}`} className="text-label-sm text-primary">
