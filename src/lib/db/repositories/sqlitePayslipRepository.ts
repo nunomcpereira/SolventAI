@@ -163,6 +163,20 @@ export function createSqlitePayslipRepository(db: Database) {
       return { count: Number(row.count), bytes: Number(row.bytes) };
     },
 
+    /** Content hashes of payslips left out of the history (the file stays in the folder). */
+    excludedHashes(): Set<string> {
+      const rows = db.prepare("SELECT content_hash FROM payslip_exclusions").all() as { content_hash: string }[];
+      return new Set(rows.map((r) => r.content_hash));
+    },
+
+    exclude(contentHash: string, at: string): void {
+      db.prepare("INSERT OR IGNORE INTO payslip_exclusions (content_hash, excluded_at) VALUES (?, ?)").run(contentHash, at);
+    },
+
+    include(contentHash: string): void {
+      db.prepare("DELETE FROM payslip_exclusions WHERE content_hash = ?").run(contentHash);
+    },
+
     markScanned(at: string): void {
       db.prepare("UPDATE payslip_folder SET last_scan_at = ? WHERE id = 1").run(at);
     },

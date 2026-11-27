@@ -38,6 +38,17 @@ describe("buildIncomeHistory", () => {
     expect(y2025?.grossGrowth).toBeCloseTo(0.14166, 4);
   });
 
+  it("annualizes each year from its monthly average, so missing months don't undercount it", () => {
+    const h = buildIncomeHistory([
+      slip("2023-11", "900", "700"),
+      slip("2023-12", "900", "900"),
+      ...Array.from({ length: 12 }, (_, i) => slip(`2024-${String(i + 1).padStart(2, "0")}`, "1000", "800")),
+    ]);
+    expect(h.years[0]?.annualizedNet.toDecimalString()).toBe("9600.00");
+    expect(h.years[1]?.annualizedNet.toDecimalString()).toBe("9600.00");
+    expect(h.totalAnnualizedNet.toDecimalString()).toBe("19200.00");
+  });
+
   it("leaves growth out when either year is mostly missing", () => {
     const h = buildIncomeHistory([slip("2023-12", "900", "700"), ...Array.from({ length: 12 }, (_, i) => slip(`2024-${String(i + 1).padStart(2, "0")}`, "1000", "800"))]);
     expect(h.years[1]?.grossGrowth).toBeUndefined();

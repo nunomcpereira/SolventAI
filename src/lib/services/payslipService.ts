@@ -121,7 +121,10 @@ async function syncStoredFiles(repo: PayslipRepository, root: string, records: r
     repo.pruneFiles(new Set());
     return;
   }
-  const keep = new Set(records.filter((r) => (r.status === "ok" || r.status === "mismatch") && r.contentHash).map((r) => r.contentHash));
+  const excluded = repo.excludedHashes();
+  const keep = new Set(
+    records.filter((r) => (r.status === "ok" || r.status === "mismatch") && r.contentHash && !excluded.has(r.contentHash)).map((r) => r.contentHash),
+  );
   const stored = repo.storedFileHashes();
   for (const r of records) {
     if (!keep.has(r.contentHash) || stored.has(r.contentHash)) continue;
@@ -327,11 +330,19 @@ export interface PayslipProblem {
   detail?: string;
 }
 
+/** A payslip the user left out of the history; its file stays in the folder. */
+export interface ExcludedPayslip {
+  filePath: string;
+  fileId: string;
+  period?: string;
+}
+
 export interface IncomeView {
   folder?: string;
   lastScanAt?: string;
   counts: Record<PayslipStatus, number>;
   problems: PayslipProblem[];
+  excluded: ExcludedPayslip[];
   /** Built from the payslips that reconcile with their printed net. */
   history?: IncomeHistory;
   /** Every usable payslip, oldest first. */
@@ -353,7 +364,13 @@ export async function getIncomeView(): Promise<IncomeView> {
   const counts: Record<PayslipStatus, number> = { ok: 0, mismatch: 0, unreadable: 0, duplicate: 0 };
   const problems: PayslipProblem[] = [];
   const usable: StoredPayslip[] = [];
+  const excludedHashes = repo.excludedHashes();
+  const excluded: ExcludedPayslip[] = [];
   for (const r of records) {
+    if (r.status !== "duplicate" && r.contentHash && excludedHashes.has(r.contentHash)) {
+      excluded.push({ filePath: r.filePath, fileId: r.contentHash, ...(r.figures?.period ? { period: r.figures.period } : {}) });
+      continue;
+    }
     counts[r.status]++;
     if (r.status === "ok") {
       const stored = toStored(r);
@@ -374,6 +391,7 @@ export async function getIncomeView(): Promise<IncomeView> {
     ...(folder?.lastScanAt ? { lastScanAt: folder.lastScanAt } : {}),
     counts,
     problems,
+    excluded,
     ...(history ? { history } : {}),
     payslips: usable,
     latest: usable.filter((p) => p.period === lastPeriod),
@@ -408,6 +426,29 @@ export async function readPayslipFile(fileId: string): Promise<{ fileName: strin
   }
   if (createHash("sha256").update(bytes).digest("hex") !== fileId) return undefined;
   return { fileName, bytes };
+}
+
+/**
+ * Leaves a payslip out of the history, the estimate and the database copies (e.g. a lone
+ * bonus payslip that misrepresents its year). The PDF in the folder is never touched, and
+ * the exclusion follows the file's content, so it survives renames and rescans.
+ */
+export async function excludePayslip(fileId: string): Promise<void> {
+  if (!/^[0-9a-f]{64}$/.test(fileId)) throw new Error("Invalid payslip id");
+  const repo = createSqlitePayslipRepository(await getDb());
+  repo.exclude(fileId, (await appNow()).toISOString());
+  repo.pruneFiles(new Set([...repo.storedFileHashes()].filter((h) => h !== fileId)));
+  emitChange(SCOPE);
+}
+
+/** Puts an excluded payslip back into the history. */
+export async function includePayslip(fileId: string): Promise<void> {
+  if (!/^[0-9a-f]{64}$/.test(fileId)) throw new Error("Invalid payslip id");
+  const repo = createSqlitePayslipRepository(await getDb());
+  repo.include(fileId);
+  const folder = await currentFolder();
+  if (folder) await syncStoredFiles(repo, folder.path, repo.list());
+  emitChange(SCOPE);
 }
 
 function nextMonthStart(period: string): string {

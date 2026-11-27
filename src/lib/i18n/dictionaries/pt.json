@@ -798,6 +798,14 @@
     "storageDatabaseHint": "Os downloads funcionam mesmo sem acesso à pasta e as cópias de segurança incluem os PDFs. Um recibo apagado da pasta continua a ser removido aqui.",
     "storageSave": "Guardar escolha",
     "storageSaved": "Escolha de armazenamento guardada.",
-    "storedFiles": "{count} PDFs guardados na base de dados ({size})."
+    "storedFiles": "{count} PDFs guardados na base de dados ({size}).",
+    "totalNet": "Líquido / ano",
+    "grandTotal": "Todos os anos",
+    "grandTotalHint": "Média mensal de cada ano × 12, para os anos com recibos em falta não ficarem por baixo.",
+    "exclude": "Retirar do histórico",
+    "excludedTitle": "Retirados do histórico",
+    "restore": "Repor",
+    "excludedNotice": "Recibo retirado do histórico. O PDF continua na pasta.",
+    "includedNotice": "Recibo reposto no histórico."
   }
 }

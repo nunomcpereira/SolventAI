@@ -14,7 +14,9 @@ import { getDb } from "./db.js";
 import {
   applySalaryEstimate,
   clearPayslipFolder,
+  excludePayslip,
   getIncomeView,
+  includePayslip,
   getPayslipFolderSetting,
   PayslipFolderError,
   readPayslipFile,
@@ -38,7 +40,7 @@ async function writeSlip(relPath: string, period: string, base?: string) {
 beforeEach(async () => {
   folder = mkdtempSync(join(tmpdir(), "payslips-"));
   const db = await getDb();
-  for (const table of ["payslips", "payslip_folder", "payslip_settings", "payslip_files", "accounts", "incomes", "entity_history"]) db.exec(`DELETE FROM ${table}`);
+  for (const table of ["payslips", "payslip_exclusions", "payslip_folder", "payslip_settings", "payslip_files", "accounts", "incomes", "entity_history"]) db.exec(`DELETE FROM ${table}`);
   const base = { currency: "EUR", minimumReserve: { minorUnits: "0", currency: "EUR" }, active: true };
   await createSqliteAccountRepository(db).save(
     parseAccount({ ...base, id: "main", name: "Main", type: "checking", initialBalance: { minorUnits: "0", currency: "EUR" }, isDefault: true }),
@@ -191,5 +193,28 @@ describe("payslipService", () => {
     rmSync(join(folder, "2026/02.pdf"));
     await scanPayslips();
     expect((await getPayslipFolderSetting()).storedFiles.count).toBe(1);
+  });
+
+  it("leaves an excluded payslip out of the history across rescans, and puts it back", async () => {
+    await writeSlip("2011/12.pdf", "2011-12", "9.000,00");
+    await writeSlip("2026/01.pdf", "2026-01");
+    await setPayslipFolder(folder);
+    await setPayslipStorage("database");
+    const bonus = (await getIncomeView()).payslips.find((p) => p.period === "2011-12")!;
+
+    await excludePayslip(bonus.fileId);
+    await scanPayslips();
+    let view = await getIncomeView();
+    expect(view.history?.years.map((y) => y.year)).toEqual([2026]);
+    expect(view.counts.ok).toBe(1);
+    expect(view.excluded).toEqual([{ filePath: "2011/12.pdf", fileId: bonus.fileId, period: "2011-12" }]);
+    expect((await getPayslipFolderSetting()).storedFiles.count).toBe(1);
+
+    await includePayslip(bonus.fileId);
+    view = await getIncomeView();
+    expect(view.history?.years.map((y) => y.year)).toEqual([2011, 2026]);
+    expect(view.excluded).toEqual([]);
+    expect((await getPayslipFolderSetting()).storedFiles.count).toBe(2);
+    await expect(excludePayslip("../x")).rejects.toThrow();
   });
 });

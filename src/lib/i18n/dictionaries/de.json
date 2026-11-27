@@ -798,6 +798,14 @@
     "storageDatabaseHint": "Downloads funktionieren auch ohne Zugriff auf den Ordner, und Sicherungen enthalten die PDFs. Eine im Ordner gelöschte Abrechnung wird hier trotzdem entfernt.",
     "storageSave": "Auswahl speichern",
     "storageSaved": "Speicherauswahl gespeichert.",
-    "storedFiles": "{count} PDFs in der Datenbank gespeichert ({size})."
+    "storedFiles": "{count} PDFs in der Datenbank gespeichert ({size}).",
+    "totalNet": "Netto / Jahr",
+    "grandTotal": "Alle Jahre",
+    "grandTotalHint": "Monatsdurchschnitt jedes Jahres × 12, damit Jahre mit fehlenden Abrechnungen nicht zu niedrig ausfallen.",
+    "exclude": "Aus dem Verlauf entfernen",
+    "excludedTitle": "Aus dem Verlauf entfernt",
+    "restore": "Wiederherstellen",
+    "excludedNotice": "Abrechnung aus dem Verlauf entfernt. Die PDF bleibt im Ordner.",
+    "includedNotice": "Abrechnung wieder im Verlauf."
   }
 }

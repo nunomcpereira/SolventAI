@@ -36,6 +36,8 @@ export interface YearIncome extends IncomeTotals {
   monthCount: number;
   averageMonthlyGross: Money;
   averageMonthlyNet: Money;
+  /** averageMonthlyNet × 12: the year's net as if every month had a payslip on record. */
+  annualizedNet: Money;
   /** IRS withheld / gross, 0..1. */
   effectiveIrsRate: number;
   /** Change in average monthly gross vs the year before, when both have most of their payslips. */
@@ -46,6 +48,8 @@ export interface IncomeHistory {
   currency: string;
   months: MonthIncome[];
   years: YearIncome[];
+  /** Sum of every year's annualizedNet, so years with missing payslips aren't undercounted. */
+  totalAnnualizedNet: Money;
 }
 
 /** Partial years (a job change, missing payslips) make a year-on-year change meaningless. */
@@ -94,13 +98,15 @@ export function buildIncomeHistory(payslips: readonly PayslipFiguresInput[], cur
       ...totals,
       averageMonthlyGross,
       averageMonthlyNet,
+      annualizedNet: Money.fromMinorUnits(averageMonthlyNet.minorUnits * 12n, currency),
       effectiveIrsRate: ratio(totals.irs, totals.gross),
       ...(previous && previous.year === year - 1 && previous.monthCount >= MIN_MONTHS_FOR_GROWTH && monthCount >= MIN_MONTHS_FOR_GROWTH && !previous.averageMonthlyGross.isZero()
         ? { grossGrowth: ratio(averageMonthlyGross, previous.averageMonthlyGross) - 1 }
         : {}),
     });
   }
-  return { currency, months, years };
+  const totalAnnualizedNet = years.reduce((s, y) => s.add(y.annualizedNet), Money.zero(currency));
+  return { currency, months, years, totalAnnualizedNet };
 }
 
 function median(values: readonly bigint[]): bigint {

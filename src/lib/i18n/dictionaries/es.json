@@ -798,6 +798,14 @@
     "storageDatabaseHint": "Las descargas funcionan aunque la carpeta no esté disponible y las copias de seguridad incluyen los PDF. Una nómina borrada de la carpeta se sigue eliminando aquí.",
     "storageSave": "Guardar elección",
     "storageSaved": "Elección de almacenamiento guardada.",
-    "storedFiles": "{count} PDF guardados en la base de datos ({size})."
+    "storedFiles": "{count} PDF guardados en la base de datos ({size}).",
+    "totalNet": "Neto / año",
+    "grandTotal": "Todos los años",
+    "grandTotalHint": "Media mensual de cada año × 12, para que los años con nóminas que faltan no queden por debajo.",
+    "exclude": "Quitar del historial",
+    "excludedTitle": "Quitadas del historial",
+    "restore": "Restaurar",
+    "excludedNotice": "Nómina quitada del historial. El PDF sigue en la carpeta.",
+    "includedNotice": "Nómina restaurada en el historial."
   }
 }

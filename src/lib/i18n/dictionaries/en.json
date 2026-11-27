@@ -798,6 +798,14 @@
     "storageDatabaseHint": "Downloads work even when the folder isn't available, and backups include the PDFs. A payslip deleted from the folder is still removed here.",
     "storageSave": "Save choice",
     "storageSaved": "Storage choice saved.",
-    "storedFiles": "{count} PDFs stored in the database ({size})."
+    "storedFiles": "{count} PDFs stored in the database ({size}).",
+    "totalNet": "Net / year",
+    "grandTotal": "All years",
+    "grandTotalHint": "Each year's monthly average × 12, so years with missing payslips aren't undercounted.",
+    "exclude": "Leave out of history",
+    "excludedTitle": "Left out of history",
+    "restore": "Put back",
+    "excludedNotice": "Payslip left out of the history. The PDF stays in the folder.",
+    "includedNotice": "Payslip back in the history."
   }
 }

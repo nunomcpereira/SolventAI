@@ -64,6 +64,19 @@ test.describe("Payslips", () => {
     expect(response.status()).toBe(200);
     expect(response.headers()["content-type"]).toBe("application/pdf");
     expect((await response.body()).subarray(0, 5).toString()).toBe("%PDF-");
+    await expect(history.getByRole("rowheader", { name: /^All years/ })).toBeVisible();
+
+    await history.getByRole("button", { name: "Leave out of history: 02 - Fevereiro.pdf" }).click();
+    await expect(page.getByRole("status")).toContainText("Payslip left out of the history.");
+    await expect(page.getByText(/2 payslips read/)).toBeVisible();
+    await page.getByText("Left out of history (1)").click();
+    await expect(page.getByText("2026/02 - Fevereiro.pdf")).toBeVisible();
+    await page.getByRole("button", { name: "Put back" }).click();
+    await expect(page.getByRole("status")).toContainText("Payslip back in the history.");
+    await expect(page.getByText(/3 payslips read/)).toBeVisible();
+
+    // The year stays open across the round trip.
+    await expect(history.getByRole("rowheader", { name: "March", exact: true })).toBeVisible();
     await history.getByRole("button", { name: "Show the months of 2026" }).click();
     await expect(history.getByRole("rowheader", { name: "March", exact: true })).toBeHidden();
 

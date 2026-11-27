@@ -304,4 +304,13 @@ export const MIGRATIONS: Migration[] = [
       );
     `,
   },
+  {
+    id: "0017_payslip_exclusions",
+    sql: `
+      CREATE TABLE payslip_exclusions (
+        content_hash TEXT PRIMARY KEY,
+        excluded_at TEXT NOT NULL
+      );
+    `,
+  },
 ];

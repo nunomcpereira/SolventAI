@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import {
   applySalaryEstimate,
   clearPayslipFolder,
+  excludePayslip,
+  includePayslip,
   PayslipFolderError,
   scanPayslips,
   setPayslipFolder,
@@ -61,4 +63,17 @@ export async function applySalaryAction(lang: string, formData: FormData): Promi
   emitChange("accounts");
   emitChange("loans");
   redirect(`/${lang}/income?salary=1`);
+}
+
+/** Leaves one payslip out of the history (the PDF stays in the folder). */
+export async function excludePayslipAction(lang: string, formData: FormData): Promise<void> {
+  await excludePayslip(String(formData.get("fileId") ?? ""));
+  revalidateIncome(lang);
+  redirect(`/${lang}/income?excluded=1#history-title`);
+}
+
+export async function includePayslipAction(lang: string, formData: FormData): Promise<void> {
+  await includePayslip(String(formData.get("fileId") ?? ""));
+  revalidateIncome(lang);
+  redirect(`/${lang}/income?included=1`);
 }

@@ -8,7 +8,7 @@ import { formatDate, formatMoney, localeFor } from "../../../lib/format.js";
 import { Money } from "../../../engine/money/money.js";
 import { IncomeHistoryChart, type IncomeHistoryPoint } from "../../../components/income/IncomeHistoryChart.js";
 import { IncomeHistoryTable, type IncomeYearRow } from "../../../components/income/IncomeHistoryTable.js";
-import { applySalaryAction, rescanPayslipsAction } from "./actions.js";
+import { applySalaryAction, excludePayslipAction, includePayslipAction, rescanPayslipsAction } from "./actions.js";
 
 function isSupportedLanguage(value: string): value is Language {
   return (SUPPORTED_LANGUAGES as readonly string[]).includes(value);
@@ -43,7 +43,15 @@ export default async function IncomePage({ params, searchParams }: { params: Pro
   const accountName = new Map(accounts.map((a) => [a.id, a.name]));
 
   const error = param(sp, "error");
-  const notice = param(sp, "salary") ? t.salaryApplied : param(sp, "scanned") ? t.scanned : undefined;
+  const notice = param(sp, "salary")
+    ? t.salaryApplied
+    : param(sp, "scanned")
+      ? t.scanned
+      : param(sp, "excluded")
+        ? t.excludedNotice
+        : param(sp, "included")
+          ? t.includedNotice
+          : undefined;
 
   return (
     <div className="flex flex-col gap-stack-lg w-full max-w-4xl">
@@ -129,6 +137,27 @@ function FolderCard({ view, t, lang }: { view: IncomeView; t: T; lang: string })
                         ? ` · ${(t.reasons as Record<string, string>)[p.detail] ?? p.detail}`
                         : ""}
                   </span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        ) : null}
+        {view.excluded.length > 0 ? (
+          <details className="text-label-sm">
+            <summary className="cursor-pointer text-on-surface-variant hover:text-on-surface">
+              {t.excludedTitle} ({view.excluded.length})
+            </summary>
+            <ul className="mt-2 flex flex-col gap-1">
+              {view.excluded.map((p) => (
+                <li key={p.fileId} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4">
+                  <span className="font-mono text-on-surface truncate" title={p.filePath}>
+                    {p.period ? `${monthLabel(p.period, lang)} · ` : ""}
+                    {p.filePath}
+                  </span>
+                  <form action={includePayslipAction.bind(null, lang)}>
+                    <input type="hidden" name="fileId" value={p.fileId} />
+                    <button type="submit" className="text-primary underline underline-offset-4">{t.restore}</button>
+                  </form>
                 </li>
               ))}
             </ul>
@@ -279,6 +308,7 @@ function HistoryCard({ view, t, lang }: { view: IncomeView; t: T; lang: string }
     net: formatMoney(y.averageMonthlyNet, lang),
     irsRate: percent(y.effectiveIrsRate, lang),
     growth: y.grossGrowth === undefined ? "—" : percent(y.grossGrowth, lang, true),
+    totalNet: formatMoney(y.annualizedNet, lang),
     months: (view.history?.months ?? [])
       .filter((m) => m.period.startsWith(`${y.year}-`))
       .reverse()
@@ -300,6 +330,8 @@ function HistoryCard({ view, t, lang }: { view: IncomeView; t: T; lang: string }
       <IncomeHistoryChart points={points} labels={{ gross: t.avgGross, net: t.avgNet, chartLabel: t.chartLabel }} />
       <IncomeHistoryTable
         years={rows}
+        grandTotalNet={view.history ? formatMoney(view.history.totalAnnualizedNet, lang) : "—"}
+        excludeAction={excludePayslipAction.bind(null, lang)}
         labels={{
           year: t.year,
           months: t.months,
@@ -309,6 +341,10 @@ function HistoryCard({ view, t, lang }: { view: IncomeView; t: T; lang: string }
           growth: t.growth,
           showMonths: t.showMonths,
           download: t.download,
+          totalNet: t.totalNet,
+          exclude: t.exclude,
+          grandTotal: t.grandTotal,
+          grandTotalHint: t.grandTotalHint,
         }}
       />
     </section>

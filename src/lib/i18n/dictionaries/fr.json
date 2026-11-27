@@ -798,6 +798,14 @@
     "storageDatabaseHint": "Les téléchargements fonctionnent même sans accès au dossier et les sauvegardes incluent les PDF. Une fiche supprimée du dossier est quand même retirée ici.",
     "storageSave": "Enregistrer le choix",
     "storageSaved": "Choix de stockage enregistré.",
-    "storedFiles": "{count} PDF conservés dans la base de données ({size})."
+    "storedFiles": "{count} PDF conservés dans la base de données ({size}).",
+    "totalNet": "Net / an",
+    "grandTotal": "Toutes les années",
+    "grandTotalHint": "Moyenne mensuelle de chaque année × 12, pour ne pas sous-estimer les années aux bulletins manquants.",
+    "exclude": "Retirer de l'historique",
+    "excludedTitle": "Retirés de l'historique",
+    "restore": "Rétablir",
+    "excludedNotice": "Bulletin retiré de l'historique. Le PDF reste dans le dossier.",
+    "includedNotice": "Bulletin rétabli dans l'historique."
   }
 }
