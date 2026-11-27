@@ -18,8 +18,11 @@ export interface IncomeMonthRow {
 
 export interface IncomeYearRow {
   year: number;
-  monthCount: number;
+  /** Months the figures cover, as shown. */
+  monthCount: string;
   partial: boolean;
+  /** Set when the year's figures come from the Social Security statement (net estimated). */
+  declared?: { badge: string; title: string };
   gross: string;
   net: string;
   irsRate: string;
@@ -113,20 +116,35 @@ export function IncomeHistoryTable({
               <Fragment key={y.year}>
                 <tr className={`border-b border-outline-variant ${y.partial ? "text-on-surface-variant" : "text-on-surface"}`}>
                   <th scope="row" className="py-1.5 pr-3 text-left font-normal">
-                    <button
-                      type="button"
-                      onClick={() => toggle(y.year)}
-                      aria-expanded={isOpen}
-                      aria-label={labels.showMonths.replace("{year}", String(y.year))}
-                      className="flex items-center gap-1.5 hover:text-primary"
-                    >
-                      <span aria-hidden className="w-3 text-on-surface-variant">
-                        {isOpen ? "−" : "+"}
-                      </span>
-                      {y.year}
-                    </button>
+                    <span className="flex items-center gap-1.5">
+                      {y.months.length > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => toggle(y.year)}
+                          aria-expanded={isOpen}
+                          aria-label={labels.showMonths.replace("{year}", String(y.year))}
+                          className="flex items-center gap-1.5 hover:text-primary"
+                        >
+                          <span aria-hidden className="w-3 text-on-surface-variant">
+                            {isOpen ? "−" : "+"}
+                          </span>
+                          {y.year}
+                        </button>
+                      ) : (
+                        <span className="flex items-center gap-1.5">
+                          <span aria-hidden className="w-3" />
+                          {y.year}
+                        </span>
+                      )}
+                      {y.declared ? (
+                        <span title={y.declared.title} className="font-sans text-[10px] leading-none px-1 py-0.5 rounded-sm border border-outline-variant text-on-surface-variant">
+                          {y.declared.badge}
+                          <span className="sr-only"> ({y.declared.title})</span>
+                        </span>
+                      ) : null}
+                    </span>
                   </th>
-                  <td className={CELL}>{y.monthCount}</td>
+                  <td className={`${CELL} whitespace-nowrap`}>{y.monthCount}</td>
                   <td className={CELL}>{y.gross}</td>
                   <td className={CELL}>{y.net}</td>
                   <td className={CELL}>{y.totalNet}</td>

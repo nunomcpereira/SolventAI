@@ -4,6 +4,12 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
   applySalaryEstimate,
+  CareerStatementError,
+  clearCareerStatement,
+  clearTaxYears,
+  importCareerStatement,
+  importTaxYears,
+  TaxYearsError,
   clearPayslipFolder,
   excludePayslip,
   includePayslip,
@@ -76,4 +82,52 @@ export async function includePayslipAction(lang: string, formData: FormData): Pr
   await includePayslip(String(formData.get("fileId") ?? ""));
   revalidateIncome(lang);
   redirect(`/${lang}/income?included=1`);
+}
+
+/** Imports the Social Security yearly career statement (PDF). */
+export async function importCareerStatementAction(lang: string, formData: FormData): Promise<void> {
+  const file = formData.get("file");
+  let target = `/${lang}/income?career=saved#career-title`;
+  if (!(file instanceof File) || file.size === 0) {
+    target = `/${lang}/income?error=no_file#career-title`;
+  } else {
+    try {
+      await importCareerStatement(new Uint8Array(await file.arrayBuffer()));
+    } catch (error) {
+      if (!(error instanceof CareerStatementError)) throw error;
+      target = `/${lang}/income?error=${error.code}#career-title`;
+    }
+  }
+  revalidateIncome(lang);
+  redirect(target);
+}
+
+export async function clearCareerStatementAction(lang: string): Promise<void> {
+  await clearCareerStatement();
+  revalidateIncome(lang);
+  redirect(`/${lang}/income?career=removed`);
+}
+
+/** Imports yearly IRS figures (JSON) extracted from the tax returns. */
+export async function importTaxYearsAction(lang: string, formData: FormData): Promise<void> {
+  const file = formData.get("file");
+  let target = `/${lang}/income?tax=saved#career-title`;
+  if (!(file instanceof File) || file.size === 0 || file.size > 200_000) {
+    target = `/${lang}/income?error=no_file#career-title`;
+  } else {
+    try {
+      await importTaxYears(await file.text());
+    } catch (error) {
+      if (!(error instanceof TaxYearsError)) throw error;
+      target = `/${lang}/income?error=invalid_tax_file#career-title`;
+    }
+  }
+  revalidateIncome(lang);
+  redirect(target);
+}
+
+export async function clearTaxYearsAction(lang: string): Promise<void> {
+  await clearTaxYears();
+  revalidateIncome(lang);
+  redirect(`/${lang}/income?tax=removed`);
 }

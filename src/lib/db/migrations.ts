@@ -313,4 +313,35 @@ export const MIGRATIONS: Migration[] = [
       );
     `,
   },
+  {
+    // Yearly gross pay declared to Social Security, from its career statement. Only the
+    // year rows are kept, never the holder's name or number.
+    id: "0018_declared_career",
+    sql: `
+      CREATE TABLE declared_career_years (
+        year INTEGER PRIMARY KEY,
+        days REAL NOT NULL,
+        gross_minor_units TEXT NOT NULL,
+        currency TEXT NOT NULL,
+        imported_at TEXT NOT NULL
+      );
+    `,
+  },
+  {
+    // Per year from the IRS return: the holder's own Annex A income and withholdings, and
+    // the household's settlement. No names or tax numbers are kept.
+    id: "0019_tax_years",
+    sql: `
+      CREATE TABLE tax_years (
+        year INTEGER PRIMARY KEY,
+        gross_minor_units TEXT NOT NULL,
+        withheld_minor_units TEXT NOT NULL,
+        social_security_minor_units TEXT NOT NULL,
+        household_result_minor_units TEXT,
+        joint INTEGER,
+        currency TEXT NOT NULL,
+        imported_at TEXT NOT NULL
+      );
+    `,
+  },
 ];

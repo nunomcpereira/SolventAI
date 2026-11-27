@@ -15,7 +15,17 @@ import {
   type PayslipStorage,
 } from "../db/repositories/sqlitePayslipRepository.js";
 import { extractPdfRows, PdfPasswordError } from "../payslips/extractRows.js";
-import { parsePayslip, PayslipParseError, type PayslipLine } from "../../engine/payslips/index.js";
+import {
+  CareerStatementParseError,
+  parseCareerStatement,
+  parsePayslip,
+  PayslipParseError,
+  summarizeYears,
+  type DeclaredYear,
+  type PayslipLine,
+  type TaxYear,
+  type YearSummaries,
+} from "../../engine/payslips/index.js";
 import {
   buildIncomeHistory,
   estimateMonthlySalary,
@@ -343,6 +353,14 @@ export interface IncomeView {
   counts: Record<PayslipStatus, number>;
   problems: PayslipProblem[];
   excluded: ExcludedPayslip[];
+  /** Years from the Social Security career statement, and when it was imported. */
+  declared: DeclaredYear[];
+  declaredImportedAt?: string;
+  /** Years from the IRS returns (Finanças), and when they were imported. */
+  taxYears: TaxYear[];
+  taxImportedAt?: string;
+  /** One row per year from the payslips and the statement (see summarizeYears). */
+  summary: YearSummaries;
   /** Built from the payslips that reconcile with their printed net. */
   history?: IncomeHistory;
   /** Every usable payslip, oldest first. */
@@ -385,6 +403,21 @@ export async function getIncomeView(): Promise<IncomeView> {
   const lastPeriod = usable.at(-1)?.period;
   const [incomes, accounts] = await Promise.all([listRecurringIncomes(), createSqliteAccountRepository(db).list()]);
   const estimate = history ? estimateMonthlySalary(history) : undefined;
+  const declaredRows = repo.listDeclaredYears();
+  const declared: DeclaredYear[] = declaredRows.map((r) => ({ year: r.year, days: r.days, gross: Money.fromMinorUnits(BigInt(r.grossMinorUnits), r.currency) }));
+  const taxRows = repo.listTaxYears();
+  const taxYears: TaxYear[] = taxRows.map((r) => {
+    const m = (units: string) => Money.fromMinorUnits(BigInt(units), r.currency);
+    return {
+      year: r.year,
+      gross: m(r.grossMinorUnits),
+      withheld: m(r.withheldMinorUnits),
+      socialSecurity: m(r.socialSecurityMinorUnits),
+      ...(r.householdResultMinorUnits !== undefined ? { householdResult: m(r.householdResultMinorUnits) } : {}),
+      ...(r.joint !== undefined ? { joint: r.joint } : {}),
+    };
+  });
+  const summary = summarizeYears(history, declared, history?.currency ?? declared[0]?.gross.currency ?? "EUR", taxYears);
   const defaultAccount = accounts.find((a) => a.isDefault && a.active) ?? accounts.find((a) => a.active);
   return {
     ...(folder ? { folder: folder.path } : {}),
@@ -392,6 +425,11 @@ export async function getIncomeView(): Promise<IncomeView> {
     counts,
     problems,
     excluded,
+    declared,
+    taxYears,
+    ...(taxRows.at(-1) ? { taxImportedAt: taxRows.reduce((a, r) => (r.importedAt > a ? r.importedAt : a), "") } : {}),
+    ...(declaredRows[0] ? { declaredImportedAt: declaredRows[0].importedAt } : {}),
+    summary,
     ...(history ? { history } : {}),
     payslips: usable,
     latest: usable.filter((p) => p.period === lastPeriod),
@@ -448,6 +486,92 @@ export async function includePayslip(fileId: string): Promise<void> {
   repo.include(fileId);
   const folder = await currentFolder();
   if (folder) await syncStoredFiles(repo, folder.path, repo.list());
+  emitChange(SCOPE);
+}
+
+export type CareerStatementErrorCode = "not_a_statement" | "no_years" | "unreadable";
+
+export class CareerStatementError extends Error {
+  constructor(public readonly code: CareerStatementErrorCode) {
+    super(code);
+    this.name = "CareerStatementError";
+  }
+}
+
+/**
+ * Reads a Social Security yearly career statement (PDF) and keeps its year rows, replacing
+ * any earlier statement. Returns the number of years read.
+ */
+export async function importCareerStatement(bytes: Uint8Array): Promise<number> {
+  let years: DeclaredYear[];
+  try {
+    years = parseCareerStatement(await extractPdfRows(bytes));
+  } catch (error) {
+    if (error instanceof CareerStatementParseError) throw new CareerStatementError(error.code);
+    throw new CareerStatementError("unreadable");
+  }
+  createSqlitePayslipRepository(await getDb()).replaceDeclaredYears(
+    years.map((y) => ({ year: y.year, days: y.days, grossMinorUnits: y.gross.minorUnits.toString(), currency: y.gross.currency })),
+    (await appNow()).toISOString(),
+  );
+  emitChange(SCOPE);
+  return years.length;
+}
+
+export class TaxYearsError extends Error {
+  constructor() {
+    super("invalid_tax_file");
+    this.name = "TaxYearsError";
+  }
+}
+
+const AMOUNT = /^-?\d{1,9}(\.\d{1,2})?$/;
+
+/**
+ * Imports yearly figures from the IRS returns, as JSON: an array of
+ * { year, gross, withheld, socialSecurity, householdResult?, joint? } with amounts as
+ * decimal strings in euros (householdResult: refund positive, payment negative). Years
+ * in the file replace the same years already stored. Returns the number of years read.
+ */
+export async function importTaxYears(text: string, currency = "EUR"): Promise<number> {
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new TaxYearsError();
+  }
+  if (!Array.isArray(data) || data.length === 0) throw new TaxYearsError();
+  const minor = (v: unknown) => {
+    const s = typeof v === "number" ? v.toFixed(2) : String(v ?? "");
+    if (!AMOUNT.test(s)) throw new TaxYearsError();
+    return Money.fromDecimalString(s, currency).minorUnits.toString();
+  };
+  const years = data.map((raw) => {
+    const r = raw as Record<string, unknown>;
+    const year = Number(r["year"]);
+    if (!Number.isInteger(year) || year < 1990 || year > 2100) throw new TaxYearsError();
+    return {
+      year,
+      grossMinorUnits: minor(r["gross"]),
+      withheldMinorUnits: minor(r["withheld"]),
+      socialSecurityMinorUnits: minor(r["socialSecurity"]),
+      ...(r["householdResult"] !== undefined ? { householdResultMinorUnits: minor(r["householdResult"]) } : {}),
+      ...(typeof r["joint"] === "boolean" ? { joint: r["joint"] } : {}),
+      currency,
+    };
+  });
+  createSqlitePayslipRepository(await getDb()).saveTaxYears(years, (await appNow()).toISOString());
+  emitChange(SCOPE);
+  return years.length;
+}
+
+export async function clearTaxYears(): Promise<void> {
+  createSqlitePayslipRepository(await getDb()).saveTaxYears([], (await appNow()).toISOString(), true);
+  emitChange(SCOPE);
+}
+
+export async function clearCareerStatement(): Promise<void> {
+  createSqlitePayslipRepository(await getDb()).replaceDeclaredYears([], (await appNow()).toISOString());
   emitChange(SCOPE);
 }
 

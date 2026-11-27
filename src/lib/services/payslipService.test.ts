@@ -13,7 +13,11 @@ vi.mock("./seed.js", () => ({ ensureSeeded: async () => {} }));
 import { getDb } from "./db.js";
 import {
   applySalaryEstimate,
+  clearCareerStatement,
   clearPayslipFolder,
+  clearTaxYears,
+  importCareerStatement,
+  importTaxYears,
   excludePayslip,
   getIncomeView,
   includePayslip,
@@ -40,7 +44,7 @@ async function writeSlip(relPath: string, period: string, base?: string) {
 beforeEach(async () => {
   folder = mkdtempSync(join(tmpdir(), "payslips-"));
   const db = await getDb();
-  for (const table of ["payslips", "payslip_exclusions", "payslip_folder", "payslip_settings", "payslip_files", "accounts", "incomes", "entity_history"]) db.exec(`DELETE FROM ${table}`);
+  for (const table of ["payslips", "payslip_exclusions", "declared_career_years", "tax_years", "payslip_folder", "payslip_settings", "payslip_files", "accounts", "incomes", "entity_history"]) db.exec(`DELETE FROM ${table}`);
   const base = { currency: "EUR", minimumReserve: { minorUnits: "0", currency: "EUR" }, active: true };
   await createSqliteAccountRepository(db).save(
     parseAccount({ ...base, id: "main", name: "Main", type: "checking", initialBalance: { minorUnits: "0", currency: "EUR" }, isDefault: true }),
@@ -216,5 +220,56 @@ describe("payslipService", () => {
     expect(view.excluded).toEqual([]);
     expect((await getPayslipFolderSetting()).storedFiles.count).toBe(2);
     await expect(excludePayslip("../x")).rejects.toThrow();
+  });
+
+  it("imports the Social Security career statement and fills the years without payslips", async () => {
+    await writeSlip("2026/01.pdf", "2026-01");
+    await setPayslipFolder(folder);
+    const statement = await makePayslipPdf([
+      ["Extrato anual da carreira contributiva na Segurança Social"],
+      ["Nome:", "Example Person"],
+      ["Ano", "Dias", "Valor total €"],
+      ["2026", "30", "3 200,00€"],
+      ["2010", "360", "12 000,00€"],
+    ]);
+
+    expect(await importCareerStatement(statement)).toBe(2);
+    const view = await getIncomeView();
+    expect(view.declared.map((d) => d.year)).toEqual([2010, 2026]);
+    const [y2010, y2026] = view.summary.years;
+    expect(y2010).toMatchObject({ year: 2010, source: "declared", netEstimated: true });
+    expect(y2010?.averageMonthlyGross.toDecimalString()).toBe("1000.00");
+    expect(y2026).toMatchObject({ year: 2026, source: "payslips" });
+    expect(JSON.stringify(await (await getDb()).prepare("SELECT * FROM declared_career_years").all())).not.toContain("Example Person");
+
+    await expect(importCareerStatement(await makePayslipPdf([["Something else"]]))).rejects.toMatchObject({ code: "not_a_statement" });
+    await expect(importCareerStatement(new TextEncoder().encode("not a pdf"))).rejects.toMatchObject({ code: "unreadable" });
+    expect((await getIncomeView()).declared).toHaveLength(2);
+
+    await clearCareerStatement();
+    expect((await getIncomeView()).summary.years.map((y) => y.year)).toEqual([2026]);
+  });
+
+  it("imports yearly IRS figures and uses them for years with few payslips", async () => {
+    await writeSlip("2026/01.pdf", "2026-01");
+    await setPayslipFolder(folder);
+    const file = JSON.stringify([
+      { year: 2026, gross: "40000.00", withheld: "9000.00", socialSecurity: "4400.00", householdResult: "-120.50", joint: true },
+      { year: 2024, gross: "36000", withheld: "8000", socialSecurity: "3960", householdResult: "900" },
+    ]);
+    expect(await importTaxYears(file)).toBe(2);
+    let view = await getIncomeView();
+    expect(view.taxYears.map((t) => t.year)).toEqual([2024, 2026]);
+    const [y2024, y2026] = view.summary.years;
+    expect(y2024).toMatchObject({ year: 2024, source: "tax", netEstimated: false });
+    expect(y2024?.annualizedNet?.toDecimalString()).toBe("24040.00");
+    expect(y2026).toMatchObject({ year: 2026, source: "tax" });
+    expect(view.taxYears[1]?.householdResult?.toDecimalString()).toBe("-120.50");
+
+    await expect(importTaxYears("not json")).rejects.toThrow();
+    await expect(importTaxYears(JSON.stringify([{ year: 2024, gross: "abc", withheld: "1", socialSecurity: "1" }]))).rejects.toThrow();
+    await clearTaxYears();
+    view = await getIncomeView();
+    expect(view.taxYears).toEqual([]);
   });
 });

@@ -6,7 +6,8 @@ import { AXIS_PROPS, LEGEND_PROPS, TOOLTIP_PROPS, compactTick } from "../charts/
 export interface IncomeHistoryPoint {
   year: string;
   gross: number;
-  net: number;
+  /** Null when net can't be estimated. */
+  net: number | null;
   grossText: string;
   netText: string;
   monthsText: string;

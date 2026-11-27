@@ -8,7 +8,19 @@ import { formatDate, formatMoney, localeFor } from "../../../lib/format.js";
 import { Money } from "../../../engine/money/money.js";
 import { IncomeHistoryChart, type IncomeHistoryPoint } from "../../../components/income/IncomeHistoryChart.js";
 import { IncomeHistoryTable, type IncomeYearRow } from "../../../components/income/IncomeHistoryTable.js";
-import { applySalaryAction, excludePayslipAction, includePayslipAction, rescanPayslipsAction } from "./actions.js";
+import {
+  applySalaryAction,
+  clearCareerStatementAction,
+  clearTaxYearsAction,
+  excludePayslipAction,
+  importCareerStatementAction,
+  importTaxYearsAction,
+  includePayslipAction,
+  rescanPayslipsAction,
+} from "./actions.js";
+import { FileDropZone } from "../../../components/upload/FileDropZone.js";
+import { SalaryInsightsPanel } from "../../../components/income/SalaryInsightsPanel.js";
+import { getSalaryInsights } from "../../../lib/services/salaryInsightsService.js";
 
 function isSupportedLanguage(value: string): value is Language {
   return (SUPPORTED_LANGUAGES as readonly string[]).includes(value);
@@ -40,6 +52,7 @@ export default async function IncomePage({ params, searchParams }: { params: Pro
   const dict = getDictionary(lang);
   const t = dict.income;
   const [view, accounts] = await Promise.all([getIncomeView(), listAccounts()]);
+  const insights = await getSalaryInsights(view);
   const accountName = new Map(accounts.map((a) => [a.id, a.name]));
 
   const error = param(sp, "error");
@@ -51,10 +64,19 @@ export default async function IncomePage({ params, searchParams }: { params: Pro
         ? t.excludedNotice
         : param(sp, "included")
           ? t.includedNotice
-          : undefined;
+          : param(sp, "career") === "saved"
+            ? t.careerSaved
+            : param(sp, "career") === "removed"
+              ? t.careerRemoved
+              : param(sp, "tax") === "saved"
+                ? t.taxSaved
+                : param(sp, "tax") === "removed"
+                  ? t.taxRemoved
+                  : undefined;
 
   return (
-    <div className="flex flex-col gap-stack-lg w-full max-w-4xl">
+    <div data-wide className="grid grid-cols-1 2xl:grid-cols-[minmax(0,56rem)_minmax(22rem,1fr)] gap-x-10 gap-y-stack-lg items-start w-full">
+    <div className="flex flex-col gap-stack-lg w-full max-w-4xl min-w-0">
       <div className="page-head border-b border-on-surface pb-5">
         <h1 className="text-display-lg-mobile md:text-display-lg text-on-surface">{t.title}</h1>
         <p className="text-body-lg text-on-surface-variant mt-stack-sm max-w-2xl">{t.subtitle}</p>
@@ -76,16 +98,22 @@ export default async function IncomePage({ params, searchParams }: { params: Pro
       <FolderCard view={view} t={t} lang={lang} />
 
       {view.history ? (
-        <>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-stack-lg">
-            <LatestCard payslips={view.latest} t={t} lang={lang} />
-            <SalaryCard view={view} t={t} lang={lang} accountName={accountName} />
-          </div>
-          <HistoryCard view={view} t={t} lang={lang} />
-        </>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-stack-lg">
+          <LatestCard payslips={view.latest} t={t} lang={lang} />
+          <SalaryCard view={view} t={t} lang={lang} accountName={accountName} />
+        </div>
       ) : view.folder ? (
         <p className="text-body-md text-on-surface-variant">{t.empty}</p>
       ) : null}
+      {view.summary.years.length > 0 ? <HistoryCard view={view} t={t} lang={lang} /> : null}
+      <CareerCard view={view} t={t} lang={lang} upload={dict.upload} />
+      <TaxCard view={view} t={t} lang={lang} upload={dict.upload} />
+    </div>
+    {insights ? (
+      <div className="w-full max-w-4xl 2xl:max-w-none 2xl:sticky 2xl:top-6 2xl:max-h-[calc(100vh-3rem)] 2xl:overflow-y-auto min-w-0">
+        <SalaryInsightsPanel insights={insights} labels={t.insights} lang={lang} />
+      </div>
+    ) : null}
     </div>
   );
 }
@@ -288,27 +316,38 @@ function SalaryCard({ view, t, lang, accountName }: { view: IncomeView; t: T; la
 }
 
 function HistoryCard({ view, t, lang }: { view: IncomeView; t: T; lang: string }) {
-  const years = view.history?.years ?? [];
+  const years = view.summary.years;
+  const approx = (text: string, estimated: boolean) => (estimated ? `≈ ${text}` : text);
+  const monthsText = (y: (typeof years)[number]) =>
+    y.source === "declared"
+      ? t.declaredMonths.replace("{days}", String(y.declared?.days ?? 0).replace(".", ","))
+      : t.monthsCount.replace("{count}", String(y.payslipMonths));
   const points: IncomeHistoryPoint[] = years.map((y) => ({
     year: String(y.year),
     gross: Number(y.averageMonthlyGross.toDecimalString()),
-    net: Number(y.averageMonthlyNet.toDecimalString()),
+    net: y.averageMonthlyNet ? Number(y.averageMonthlyNet.toDecimalString()) : null,
     grossText: formatMoney(y.averageMonthlyGross, lang),
-    netText: formatMoney(y.averageMonthlyNet, lang),
-    monthsText: t.monthsCount.replace("{count}", String(y.monthCount)),
+    netText: y.averageMonthlyNet ? approx(formatMoney(y.averageMonthlyNet, lang), y.netEstimated) : "—",
+    monthsText: monthsText(y),
   }));
   const rate = (a: Money, b: Money) => (b.isZero() ? 0 : Number(a.minorUnits) / Number(b.minorUnits));
   const filesByPeriod = new Map<string, StoredPayslip[]>();
   for (const p of view.payslips) filesByPeriod.set(p.period, [...(filesByPeriod.get(p.period) ?? []), p]);
+  const months = (n: number) => new Intl.NumberFormat(localeFor(lang), { maximumFractionDigits: 1 }).format(n);
   const rows: IncomeYearRow[] = [...years].reverse().map((y) => ({
     year: y.year,
-    monthCount: y.monthCount,
-    partial: y.monthCount < 10,
+    monthCount: y.source === "declared" && y.payslipMonths > 0 ? `${y.payslipMonths}/${months(y.monthsCovered)}` : months(y.monthsCovered),
+    partial: y.monthsCovered < 10,
+    ...(y.source === "declared"
+      ? { declared: { badge: t.declaredBadge, title: t.declaredTitle } }
+      : y.source === "tax"
+        ? { declared: { badge: t.taxBadge, title: t.taxBadgeTitle } }
+        : {}),
     gross: formatMoney(y.averageMonthlyGross, lang),
-    net: formatMoney(y.averageMonthlyNet, lang),
-    irsRate: percent(y.effectiveIrsRate, lang),
+    net: y.averageMonthlyNet ? approx(formatMoney(y.averageMonthlyNet, lang), y.netEstimated) : "—",
+    irsRate: y.effectiveIrsRate === undefined ? "—" : percent(y.effectiveIrsRate, lang),
     growth: y.grossGrowth === undefined ? "—" : percent(y.grossGrowth, lang, true),
-    totalNet: formatMoney(y.annualizedNet, lang),
+    totalNet: y.annualizedNet ? approx(formatMoney(y.annualizedNet, lang), y.netEstimated) : "—",
     months: (view.history?.months ?? [])
       .filter((m) => m.period.startsWith(`${y.year}-`))
       .reverse()
@@ -321,6 +360,7 @@ function HistoryCard({ view, t, lang }: { view: IncomeView; t: T; lang: string }
         files: (filesByPeriod.get(m.period) ?? []).map((p) => ({ id: p.fileId, name: p.filePath.split("/").pop() ?? p.filePath })),
       })),
   }));
+  const anyEstimated = years.some((y) => y.netEstimated);
   return (
     <section className={CARD} aria-labelledby="history-title">
       <div>
@@ -330,7 +370,7 @@ function HistoryCard({ view, t, lang }: { view: IncomeView; t: T; lang: string }
       <IncomeHistoryChart points={points} labels={{ gross: t.avgGross, net: t.avgNet, chartLabel: t.chartLabel }} />
       <IncomeHistoryTable
         years={rows}
-        grandTotalNet={view.history ? formatMoney(view.history.totalAnnualizedNet, lang) : "—"}
+        grandTotalNet={(anyEstimated ? "≈ " : "") + formatMoney(view.summary.totalAnnualizedNet, lang)}
         excludeAction={excludePayslipAction.bind(null, lang)}
         labels={{
           year: t.year,
@@ -347,6 +387,87 @@ function HistoryCard({ view, t, lang }: { view: IncomeView; t: T; lang: string }
           grandTotalHint: t.grandTotalHint,
         }}
       />
+      {anyEstimated ? <p className="text-label-sm text-on-surface-variant">{t.declaredNote}</p> : null}
+    </section>
+  );
+}
+
+function CareerCard({ view, t, lang, upload }: { view: IncomeView; t: T; lang: string; upload: Dictionary["upload"] }) {
+  const first = view.declared[0];
+  const last = view.declared.at(-1);
+  return (
+    <section className={CARD} aria-labelledby="career-title">
+      <div>
+        <h2 id="career-title" className="text-headline-sm text-on-surface">{t.careerTitle}</h2>
+        <p className="text-label-md text-on-surface-variant mt-1">{t.careerHint}</p>
+      </div>
+      {first && last ? (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <p className="text-label-md text-on-surface">
+            {t.careerImported.replace("{count}", String(view.declared.length)).replace("{from}", String(first.year)).replace("{to}", String(last.year))}
+            {view.declaredImportedAt ? (
+              <span className="text-on-surface-variant"> · {t.careerImportedAt.replace("{date}", formatDate(view.declaredImportedAt.slice(0, 10), lang))}</span>
+            ) : null}
+          </p>
+          <form action={clearCareerStatementAction.bind(null, lang)}>
+            <button type="submit" className="text-label-md text-primary underline underline-offset-4">{t.careerRemove}</button>
+          </form>
+        </div>
+      ) : null}
+      <form action={importCareerStatementAction.bind(null, lang)} className="flex flex-col gap-stack-sm">
+        <FileDropZone
+          id="career-file"
+          name="file"
+          accept="application/pdf"
+          extensions={[".pdf"]}
+          badge="↑ .pdf"
+          required
+          labels={{ title: upload.dropHint, hint: upload.dropOr, dropHere: upload.dropHere, selected: upload.fileSelected, wrongType: upload.wrongType }}
+        />
+        <div>
+          <button type="submit" className={BUTTON_SECONDARY}>{first ? t.careerReplace : t.careerImport}</button>
+        </div>
+      </form>
+    </section>
+  );
+}
+
+function TaxCard({ view, t, lang, upload }: { view: IncomeView; t: T; lang: string; upload: Dictionary["upload"] }) {
+  const first = view.taxYears[0];
+  const last = view.taxYears.at(-1);
+  return (
+    <section className={CARD} aria-labelledby="tax-title">
+      <div>
+        <h2 id="tax-title" className="text-headline-sm text-on-surface">{t.taxTitle}</h2>
+        <p className="text-label-md text-on-surface-variant mt-1">{t.taxHint}</p>
+      </div>
+      {first && last ? (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <p className="text-label-md text-on-surface">
+            {t.taxImported.replace("{count}", String(view.taxYears.length)).replace("{from}", String(first.year)).replace("{to}", String(last.year))}
+            {view.taxImportedAt ? (
+              <span className="text-on-surface-variant"> · {t.careerImportedAt.replace("{date}", formatDate(view.taxImportedAt.slice(0, 10), lang))}</span>
+            ) : null}
+          </p>
+          <form action={clearTaxYearsAction.bind(null, lang)}>
+            <button type="submit" className="text-label-md text-primary underline underline-offset-4">{t.careerRemove}</button>
+          </form>
+        </div>
+      ) : null}
+      <form action={importTaxYearsAction.bind(null, lang)} className="flex flex-col gap-stack-sm">
+        <FileDropZone
+          id="tax-file"
+          name="file"
+          accept="application/json,.json"
+          extensions={[".json"]}
+          badge="↑ .json"
+          required
+          labels={{ title: t.taxDrop, hint: upload.dropOr, dropHere: upload.dropHere, selected: upload.fileSelected, wrongType: upload.wrongType }}
+        />
+        <div>
+          <button type="submit" className={BUTTON_SECONDARY}>{t.taxImport}</button>
+        </div>
+      </form>
     </section>
   );
 }

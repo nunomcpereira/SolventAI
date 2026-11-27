@@ -80,6 +80,37 @@ test.describe("Payslips", () => {
     await history.getByRole("button", { name: "Show the months of 2026" }).click();
     await expect(history.getByRole("rowheader", { name: "March", exact: true })).toBeHidden();
 
+    const statement = join(folder, "..", `${folder.split("/").pop()}-statement.pdf`);
+    writeFileSync(
+      statement,
+      await makePayslipPdf([["Extrato anual da carreira contributiva na Segurança Social"], ["Ano", "Dias", "Valor total €"], ["2010", "360", "12 000,00€"]]),
+    );
+    const career = page.locator("section").filter({ has: page.getByRole("heading", { name: "Social Security career" }) });
+    await career.locator('input[type="file"]').setInputFiles(statement);
+    await career.getByRole("button", { name: "Import statement" }).click();
+    await expect(page.getByRole("status")).toContainText("Social Security statement imported.");
+    await expect(career).toContainText("1 declared years (2010–2010)");
+    await expect(history.getByRole("rowheader", { name: /2010/ })).toContainText("SS");
+    await expect(history).toContainText("1,000.00");
+    await career.getByRole("button", { name: "Remove" }).click();
+    await expect(page.getByRole("status")).toContainText("Social Security statement removed.");
+    await expect(history.getByRole("rowheader", { name: /2010/ })).toBeHidden();
+    rmSync(statement);
+
+    const taxFile = join(folder, "..", `${folder.split("/").pop()}-tax.json`);
+    writeFileSync(taxFile, JSON.stringify([{ year: 2010, gross: "20000", withheld: "3000", socialSecurity: "2200", householdResult: "150" }]));
+    const taxCard = page.locator("section").filter({ has: page.getByRole("heading", { name: "IRS (tax returns)", level: 2 }) });
+    await taxCard.locator('input[type="file"]').setInputFiles(taxFile);
+    await taxCard.getByRole("button", { name: "Import tax data" }).click();
+    await expect(page.getByRole("status")).toContainText("Tax data imported.");
+    await expect(history.getByRole("rowheader", { name: /2010/ })).toContainText("AT");
+    const insights = page.getByRole("complementary", { name: "Salary insights" });
+    await expect(insights).toContainText("Refunds:");
+    await expect(insights.getByRole("img", { name: /Monthly net pay per year/ })).toBeVisible();
+    await taxCard.getByRole("button", { name: "Remove" }).click();
+    await expect(page.getByRole("status")).toContainText("Tax data removed.");
+    rmSync(taxFile);
+
     await page.goto("/en/settings#payslips");
     const storage = page.locator("section#payslips");
     await expect(storage.getByRole("radio", { name: /Reference the files in the folder/ })).toBeChecked();

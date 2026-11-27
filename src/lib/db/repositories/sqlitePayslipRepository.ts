@@ -40,6 +40,17 @@ export interface PayslipRecord {
 /** "reference": PDFs stay in the folder only; "database": a copy of each PDF is kept here too. */
 export type PayslipStorage = "reference" | "database";
 
+export interface TaxYearRecord {
+  year: number;
+  grossMinorUnits: string;
+  withheldMinorUnits: string;
+  socialSecurityMinorUnits: string;
+  householdResultMinorUnits?: string;
+  joint?: boolean;
+  currency: string;
+  importedAt: string;
+}
+
 export interface PayslipFolderRecord {
   path: string;
   lastScanAt?: string;
@@ -175,6 +186,91 @@ export function createSqlitePayslipRepository(db: Database) {
 
     include(contentHash: string): void {
       db.prepare("DELETE FROM payslip_exclusions WHERE content_hash = ?").run(contentHash);
+    },
+
+    /** Years from the Social Security career statement, oldest first. */
+    listDeclaredYears(): { year: number; days: number; grossMinorUnits: string; currency: string; importedAt: string }[] {
+      const rows = db.prepare("SELECT year, days, gross_minor_units, currency, imported_at FROM declared_career_years ORDER BY year").all() as {
+        year: number;
+        days: number;
+        gross_minor_units: string;
+        currency: string;
+        imported_at: string;
+      }[];
+      return rows.map((r) => ({ year: Number(r.year), days: Number(r.days), grossMinorUnits: r.gross_minor_units, currency: r.currency, importedAt: r.imported_at }));
+    },
+
+    /** Replaces the declared years with a newer statement's (empty = remove). */
+    replaceDeclaredYears(years: readonly { year: number; days: number; grossMinorUnits: string; currency: string }[], at: string): void {
+      const insert = db.prepare("INSERT INTO declared_career_years (year, days, gross_minor_units, currency, imported_at) VALUES (?, ?, ?, ?, ?)");
+      db.exec("BEGIN");
+      try {
+        db.exec("DELETE FROM declared_career_years");
+        for (const y of years) insert.run(y.year, y.days, y.grossMinorUnits, y.currency, at);
+        db.exec("COMMIT");
+      } catch (error) {
+        db.exec("ROLLBACK");
+        throw error;
+      }
+    },
+
+    /** Years from the IRS returns, oldest first. */
+    listTaxYears(): TaxYearRecord[] {
+      const rows = db
+        .prepare(
+          "SELECT year, gross_minor_units, withheld_minor_units, social_security_minor_units, household_result_minor_units, joint, currency, imported_at FROM tax_years ORDER BY year",
+        )
+        .all() as {
+        year: number;
+        gross_minor_units: string;
+        withheld_minor_units: string;
+        social_security_minor_units: string;
+        household_result_minor_units: string | null;
+        joint: number | null;
+        currency: string;
+        imported_at: string;
+      }[];
+      return rows.map((r) => ({
+        year: Number(r.year),
+        grossMinorUnits: r.gross_minor_units,
+        withheldMinorUnits: r.withheld_minor_units,
+        socialSecurityMinorUnits: r.social_security_minor_units,
+        ...(r.household_result_minor_units !== null ? { householdResultMinorUnits: r.household_result_minor_units } : {}),
+        ...(r.joint !== null ? { joint: r.joint === 1 } : {}),
+        currency: r.currency,
+        importedAt: r.imported_at,
+      }));
+    },
+
+    /** Adds or replaces the given years (other years stay); an empty list with `clear` removes all. */
+    saveTaxYears(years: readonly Omit<TaxYearRecord, "importedAt">[], at: string, clear = false): void {
+      const upsert = db.prepare(
+        `INSERT INTO tax_years (year, gross_minor_units, withheld_minor_units, social_security_minor_units, household_result_minor_units, joint, currency, imported_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(year) DO UPDATE SET gross_minor_units = excluded.gross_minor_units, withheld_minor_units = excluded.withheld_minor_units,
+           social_security_minor_units = excluded.social_security_minor_units, household_result_minor_units = excluded.household_result_minor_units,
+           joint = excluded.joint, currency = excluded.currency, imported_at = excluded.imported_at`,
+      );
+      db.exec("BEGIN");
+      try {
+        if (clear) db.exec("DELETE FROM tax_years");
+        for (const y of years) {
+          upsert.run(
+            y.year,
+            y.grossMinorUnits,
+            y.withheldMinorUnits,
+            y.socialSecurityMinorUnits,
+            y.householdResultMinorUnits ?? null,
+            y.joint === undefined ? null : y.joint ? 1 : 0,
+            y.currency,
+            at,
+          );
+        }
+        db.exec("COMMIT");
+      } catch (error) {
+        db.exec("ROLLBACK");
+        throw error;
+      }
     },
 
     markScanned(at: string): void {

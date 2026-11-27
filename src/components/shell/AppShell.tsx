@@ -85,7 +85,8 @@ export async function AppShell({
       </header>
 
       <div className="flex-1 flex flex-col lg:ml-60 min-w-0 pt-14 lg:pt-0 pb-24 lg:pb-0">
-        <main className="flex-1 w-full max-w-[1240px] px-container-padding-mobile md:px-container-padding-desktop py-6 md:py-10">
+        {/* A page can mark itself data-wide to use more of a large screen (e.g. a side panel). */}
+        <main className="flex-1 w-full max-w-[1240px] 2xl:has-[[data-wide]]:max-w-[1720px] px-container-padding-mobile md:px-container-padding-desktop py-6 md:py-10">
           {children}
         </main>
       </div>
