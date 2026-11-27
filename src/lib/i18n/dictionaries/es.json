@@ -881,7 +881,10 @@
       "debtRow": "A {monthly}/mes ({share} del neto) → {years} años",
       "debtNever": "{monthly}/mes no cubre los intereses",
       "debtNote": "Según los préstamos de la app; plazos al tipo medio actual, sin nuevas subidas.",
-      "sources": "Fuentes: salario mínimo (Decreto-Lei), ganancia media mensual (INE/GEP), inflación e índices de alquiler, alimentación y energía (INE), precio de la vivienda (INE/Confidencial Imobiliário), mercado IT (Michael Page, Hays, Randstad). Los últimos años son estimaciones. Neto medio ≈ 76% del bruto medio; salario mínimo neto ≈ 89%."
+      "sources": "Fuentes: salario mínimo (Decreto-Lei), ganancia media mensual (INE/GEP), inflación e índices de alquiler, alimentación y energía (INE), precio de la vivienda (INE/Confidencial Imobiliário), mercado IT (Michael Page, Hays, Randstad). Los últimos años son estimaciones. Neto medio ≈ 76% del bruto medio; salario mínimo neto ≈ 89%.",
+      "debtBonus": "Poniendo el pago extra de {month} ({amount}) en los préstamos cada año: deuda pagada en {years} años en lugar de {baseline}, con {saved} menos de intereses.",
+      "debtBonusNever": "Incluso con el pago extra de {month} ({amount}) cada año, la deuda no se paga en 50 años.",
+      "debtBonusNote": "Va primero al préstamo con el tipo más alto; la cuota se mantiene y el plazo se acorta; descuenta la comisión de amortización de cada préstamo."
     },
     "taxTitle": "IRS (Hacienda)",
     "taxHint": "Cifras anuales de tus declaraciones de IRS: tus ingresos del Anexo A (bruto, IRS retenido, Seguridad Social) y la liquidación. Se usan en los años sin nóminas suficientes. Importa un archivo .json extraído del portal fiscal.",
@@ -891,6 +894,20 @@
     "taxSaved": "Datos fiscales importados.",
     "taxRemoved": "Datos fiscales eliminados.",
     "taxBadge": "AT",
-    "taxBadgeTitle": "Bruto, IRS y Seguridad Social de la declaración de IRS (Anexo A)"
+    "taxBadgeTitle": "Bruto, IRS y Seguridad Social de la declaración de IRS (Anexo A)",
+    "extrasTitle": "Extras en el plan",
+    "extrasHint": "Pagos además del salario normal, encontrados en las nóminas, y la liquidación de IRS esperada. Añádelos para que la simulación los tenga en cuenta.",
+    "extraRow": "Pago extra en {month}: ≈ {amount} neto al banco",
+    "extraRecurring": "Todos los años ({periods})",
+    "extraOnce": "Solo una vez hasta ahora ({periods})",
+    "extraTypical": "mes normal {amount}",
+    "extraAdd": "Añadir {amount} al año en {month}",
+    "extraUpdate": "Cambiar a {amount} en {month}",
+    "extraInPlan": "En el plan · {account}",
+    "taxRefundRow": "Devolución de IRS esperada: ≈ {amount} en {month} (como en {year})",
+    "taxPaymentRow": "Pago de IRS esperado: ≈ {amount} en {month} (como en {year})",
+    "taxSettlementNote": "Igual a la liquidación de la última declaración (del hogar, si es conjunta). Cambia cada año: revísala tras declarar.",
+    "taxAdd": "Añadir {amount} al año en {month}",
+    "extrasApplied": "Plan actualizado."
   }
 }

@@ -881,7 +881,10 @@
       "debtRow": "At {monthly}/month ({share} of net) → {years} years",
       "debtNever": "{monthly}/month doesn't cover the interest",
       "debtNote": "From the loans in the app; payoff times at the current average rate, with no further rises.",
-      "sources": "Sources: minimum wage (Decreto-Lei), average monthly earnings (INE/GEP), inflation and rent, food and energy indices (INE), house prices (INE/Confidencial Imobiliário), IT market (Michael Page, Hays, Randstad). The latest years are estimates. Average net ≈ 76% of average gross; net minimum wage ≈ 89%."
+      "sources": "Sources: minimum wage (Decreto-Lei), average monthly earnings (INE/GEP), inflation and rent, food and energy indices (INE), house prices (INE/Confidencial Imobiliário), IT market (Michael Page, Hays, Randstad). The latest years are estimates. Average net ≈ 76% of average gross; net minimum wage ≈ 89%.",
+      "debtBonus": "Putting the {month} extra ({amount}) into the loans every year: debt paid off in {years} years instead of {baseline}, with {saved} less interest.",
+      "debtBonusNever": "Even with the {month} extra ({amount}) every year, the debt isn't paid off within 50 years.",
+      "debtBonusNote": "It goes to the highest-rate loan first; instalments stay and the term shortens; each loan's prepayment fee is taken off."
     },
     "taxTitle": "IRS (tax returns)",
     "taxHint": "Yearly figures from your IRS returns: your Annex A income (gross, IRS withheld, Social Security) and the settlement. Used for years without enough payslips. Import a .json file extracted from the tax portal.",
@@ -891,6 +894,20 @@
     "taxSaved": "Tax data imported.",
     "taxRemoved": "Tax data removed.",
     "taxBadge": "AT",
-    "taxBadgeTitle": "Gross, IRS and Social Security from the IRS return (Annex A)"
+    "taxBadgeTitle": "Gross, IRS and Social Security from the IRS return (Annex A)",
+    "extrasTitle": "Extras in the plan",
+    "extrasHint": "Pay beyond the regular salary found in the payslips, and the IRS settlement to expect. Add them so the simulation counts them.",
+    "extraRow": "Extra pay in {month}: ≈ {amount} net to the bank",
+    "extraRecurring": "Every year ({periods})",
+    "extraOnce": "Only once so far ({periods})",
+    "extraTypical": "regular month {amount}",
+    "extraAdd": "Add {amount} a year in {month}",
+    "extraUpdate": "Change to {amount} in {month}",
+    "extraInPlan": "In the plan · {account}",
+    "taxRefundRow": "Expected IRS refund: ≈ {amount} in {month} (as for {year})",
+    "taxPaymentRow": "Expected IRS payment: ≈ {amount} in {month} (as for {year})",
+    "taxSettlementNote": "Same as the latest return's settlement (the household's, if joint). It changes from year to year: review it after filing.",
+    "taxAdd": "Add {amount} a year in {month}",
+    "extrasApplied": "Plan updated."
   }
 }

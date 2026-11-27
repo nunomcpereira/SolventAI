@@ -881,7 +881,10 @@
       "debtRow": "A {monthly}/mês ({share} do líquido) → {years} anos",
       "debtNever": "A {monthly}/mês não chega para os juros",
       "debtNote": "Valores dos empréstimos registados na app; prazos com a taxa média atual, sem novas subidas.",
-      "sources": "Fontes: salário mínimo (Decreto-Lei), ganho médio mensal (INE/GEP), inflação e índices de rendas, alimentação e energia (INE), preço da habitação (INE/Confidencial Imobiliário), mercado IT (Michael Page, Hays, Randstad). Os anos mais recentes são estimativas. Líquido médio ≈ 76% do bruto médio; salário mínimo líquido ≈ 89%."
+      "sources": "Fontes: salário mínimo (Decreto-Lei), ganho médio mensal (INE/GEP), inflação e índices de rendas, alimentação e energia (INE), preço da habitação (INE/Confidencial Imobiliário), mercado IT (Michael Page, Hays, Randstad). Os anos mais recentes são estimativas. Líquido médio ≈ 76% do bruto médio; salário mínimo líquido ≈ 89%.",
+      "debtBonus": "Com o pagamento extra de {month} ({amount}) no crédito todos os anos: dívida paga em {years} anos em vez de {baseline}, com {saved} a menos em juros.",
+      "debtBonusNever": "Mesmo com o pagamento extra de {month} ({amount}) todos os anos, a dívida não fica paga em 50 anos.",
+      "debtBonusNote": "Vai primeiro para o empréstimo com a taxa mais alta; a prestação mantém-se e o prazo encurta; desconta a comissão de amortização de cada empréstimo."
     },
     "taxTitle": "IRS (Finanças)",
     "taxHint": "Valores das declarações de IRS por ano: o teu rendimento do Anexo A (bruto, IRS retido, Segurança Social) e o acerto da liquidação. Usados nos anos sem recibos suficientes. Importa um ficheiro .json extraído do Portal das Finanças.",
@@ -891,6 +894,20 @@
     "taxSaved": "Dados das Finanças importados.",
     "taxRemoved": "Dados das Finanças removidos.",
     "taxBadge": "AT",
-    "taxBadgeTitle": "Bruto, IRS e Segurança Social da declaração de IRS (Anexo A)"
+    "taxBadgeTitle": "Bruto, IRS e Segurança Social da declaração de IRS (Anexo A)",
+    "extrasTitle": "Extras no plano",
+    "extrasHint": "Pagamentos além do salário normal, encontrados nos recibos, e o acerto do IRS esperado. Adiciona-os ao plano para a simulação os ter em conta.",
+    "extraRow": "Pagamento extra em {month}: ≈ {amount} líquido para o banco",
+    "extraRecurring": "Todos os anos ({periods})",
+    "extraOnce": "Só uma vez até agora ({periods})",
+    "extraTypical": "mês normal {amount}",
+    "extraAdd": "Adicionar {amount} por ano em {month}",
+    "extraUpdate": "Passar para {amount} em {month}",
+    "extraInPlan": "No plano · {account}",
+    "taxRefundRow": "Reembolso de IRS esperado: ≈ {amount} em {month} (como em {year})",
+    "taxPaymentRow": "IRS a pagar esperado: ≈ {amount} em {month} (como em {year})",
+    "taxSettlementNote": "Igual ao acerto da última declaração (do agregado, se conjunta). Muda de ano para ano: revê-o depois de entregares o IRS.",
+    "taxAdd": "Adicionar {amount} por ano em {month}",
+    "extrasApplied": "Plano atualizado."
   }
 }

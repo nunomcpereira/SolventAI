@@ -881,7 +881,10 @@
       "debtRow": "Mit {monthly}/Monat ({share} des Nettos) → {years} Jahre",
       "debtNever": "{monthly}/Monat deckt die Zinsen nicht",
       "debtNote": "Aus den Krediten in der App; Laufzeiten zum aktuellen Durchschnittszins, ohne weitere Erhöhungen.",
-      "sources": "Quellen: Mindestlohn (Decreto-Lei), durchschnittlicher Monatsverdienst (INE/GEP), Inflation sowie Miet-, Lebensmittel- und Energieindizes (INE), Immobilienpreise (INE/Confidencial Imobiliário), IT-Markt (Michael Page, Hays, Randstad). Die letzten Jahre sind Schätzungen. Durchschnittsnetto ≈ 76 % des Bruttos; Netto-Mindestlohn ≈ 89 %."
+      "sources": "Quellen: Mindestlohn (Decreto-Lei), durchschnittlicher Monatsverdienst (INE/GEP), Inflation sowie Miet-, Lebensmittel- und Energieindizes (INE), Immobilienpreise (INE/Confidencial Imobiliário), IT-Markt (Michael Page, Hays, Randstad). Die letzten Jahre sind Schätzungen. Durchschnittsnetto ≈ 76 % des Bruttos; Netto-Mindestlohn ≈ 89 %.",
+      "debtBonus": "Wenn die Sonderzahlung im {month} ({amount}) jedes Jahr in die Kredite fließt: Schulden in {years} statt {baseline} Jahren getilgt, mit {saved} weniger Zinsen.",
+      "debtBonusNever": "Selbst mit der Sonderzahlung im {month} ({amount}) jedes Jahr sind die Schulden in 50 Jahren nicht getilgt.",
+      "debtBonusNote": "Sie geht zuerst in den Kredit mit dem höchsten Zins; die Rate bleibt, die Laufzeit verkürzt sich; die Vorfälligkeitsgebühr jedes Kredits wird abgezogen."
     },
     "taxTitle": "IRS (Steuer)",
     "taxHint": "Jahreswerte aus deinen IRS-Erklärungen: dein Einkommen aus Anlage A (Brutto, einbehaltene IRS, Sozialversicherung) und der Ausgleich. Genutzt für Jahre ohne genug Abrechnungen. Importiere eine aus dem Steuerportal extrahierte .json-Datei.",
@@ -891,6 +894,20 @@
     "taxSaved": "Steuerdaten importiert.",
     "taxRemoved": "Steuerdaten entfernt.",
     "taxBadge": "AT",
-    "taxBadgeTitle": "Brutto, IRS und Sozialversicherung aus der IRS-Erklärung (Anlage A)"
+    "taxBadgeTitle": "Brutto, IRS und Sozialversicherung aus der IRS-Erklärung (Anlage A)",
+    "extrasTitle": "Extras im Plan",
+    "extrasHint": "Zahlungen über das normale Gehalt hinaus aus den Abrechnungen und der erwartete IRS-Ausgleich. Füge sie hinzu, damit die Simulation sie berücksichtigt.",
+    "extraRow": "Sonderzahlung im {month}: ≈ {amount} netto aufs Konto",
+    "extraRecurring": "Jedes Jahr ({periods})",
+    "extraOnce": "Bisher nur einmal ({periods})",
+    "extraTypical": "normaler Monat {amount}",
+    "extraAdd": "{amount} pro Jahr im {month} hinzufügen",
+    "extraUpdate": "Auf {amount} im {month} ändern",
+    "extraInPlan": "Im Plan · {account}",
+    "taxRefundRow": "Erwartete IRS-Erstattung: ≈ {amount} im {month} (wie für {year})",
+    "taxPaymentRow": "Erwartete IRS-Nachzahlung: ≈ {amount} im {month} (wie für {year})",
+    "taxSettlementNote": "Wie der Ausgleich der letzten Erklärung (des Haushalts bei gemeinsamer Veranlagung). Ändert sich jährlich: nach der Abgabe prüfen.",
+    "taxAdd": "{amount} pro Jahr im {month} hinzufügen",
+    "extrasApplied": "Plan aktualisiert."
   }
 }

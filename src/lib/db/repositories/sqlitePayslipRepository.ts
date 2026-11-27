@@ -273,6 +273,19 @@ export function createSqlitePayslipRepository(db: Database) {
       }
     },
 
+    getPlanLink(role: string): { kind: "income" | "expense"; itemId: string } | undefined {
+      const row = db.prepare("SELECT kind, item_id FROM payslip_plan_links WHERE role = ?").get(role) as { kind: string; item_id: string } | undefined;
+      return row ? { kind: row.kind === "expense" ? "expense" : "income", itemId: row.item_id } : undefined;
+    },
+
+    setPlanLink(role: string, kind: "income" | "expense", itemId: string): void {
+      db.prepare("INSERT INTO payslip_plan_links (role, kind, item_id) VALUES (?, ?, ?) ON CONFLICT(role) DO UPDATE SET kind = excluded.kind, item_id = excluded.item_id").run(
+        role,
+        kind,
+        itemId,
+      );
+    },
+
     markScanned(at: string): void {
       db.prepare("UPDATE payslip_folder SET last_scan_at = ? WHERE id = 1").run(at);
     },

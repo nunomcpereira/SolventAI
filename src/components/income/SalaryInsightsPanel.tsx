@@ -53,6 +53,9 @@ export type InsightsLabels = Record<
   | "debtRow"
   | "debtNever"
   | "debtNote"
+  | "debtBonus"
+  | "debtBonusNever"
+  | "debtBonusNote"
   | "taxTitle"
   | "taxGross"
   | "taxWithheld"
@@ -322,6 +325,20 @@ export function SalaryInsightsPanel({ insights, labels: t, lang }: { insights: S
               </li>
             ))}
           </ul>
+          {debt.withBonus ? (
+            <div className="flex flex-col gap-1 border-l-2 border-primary pl-3">
+              <p className="text-body-md text-on-surface">
+                {fill(debt.withBonus.years !== undefined ? t.debtBonus : t.debtBonusNever, {
+                  amount: money(debt.withBonus.amount),
+                  month: new Intl.DateTimeFormat(locale, { month: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2000, debt.withBonus.month - 1, 15))),
+                  years: debt.withBonus.years !== undefined ? yrs(debt.withBonus.years) : "—",
+                  baseline: debt.withBonus.baselineYears !== undefined ? yrs(debt.withBonus.baselineYears) : "—",
+                  saved: money(Math.max(0, debt.withBonus.interestSaved)),
+                })}
+              </p>
+              <p className="text-label-sm text-on-surface-variant">{t.debtBonusNote}</p>
+            </div>
+          ) : null}
           <p className="text-label-sm text-on-surface-variant">{t.debtNote}</p>
         </section>
       ) : null}

@@ -3,9 +3,19 @@ import { createHash } from "node:crypto";
 import { readFile, readdir, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
-import { appNow, getDb } from "./db.js";
+import { appNow, appTodayIso, getDb } from "./db.js";
 import { emitChange } from "./changeEvents.js";
-import { createRecurringIncome, listRecurringIncomes, updateRecurringIncome } from "./recurringItemsService.js";
+import {
+  createRecurringExpense,
+  createRecurringIncome,
+  deleteRecurringExpense,
+  deleteRecurringIncome,
+  listRecurringExpenses,
+  listRecurringIncomes,
+  updateRecurringExpense,
+  updateRecurringIncome,
+} from "./recurringItemsService.js";
+import { type Expense } from "../../domain/expenses/expense.js";
 import { createSqliteAccountRepository, createSqlitePayslipRepository } from "../db/repositories/index.js";
 import {
   type PayslipFigures,
@@ -21,7 +31,12 @@ import {
   parsePayslip,
   PayslipParseError,
   summarizeYears,
+  detectExtraPay,
+  expectedTaxSettlement,
+  nextOccurrence,
   type DeclaredYear,
+  type ExtraPay,
+  type ExpectedTaxSettlement,
   type PayslipLine,
   type TaxYear,
   type YearSummaries,
@@ -43,6 +58,7 @@ import { type Income } from "../../domain/income/income.js";
  */
 
 const MAX_DEPTH = 4;
+const TAX_SETTLEMENT_ROLE = "tax_settlement";
 const SCOPE = "payslips";
 
 export type PayslipErrorCode = "not_found" | "not_directory" | "not_absolute";
@@ -370,6 +386,14 @@ export interface IncomeView {
   estimate?: SalaryEstimate;
   /** Current recurring salary items. */
   salaryItems: Income[];
+  /** Pay beyond the regular salary found in the payslips (e.g. a yearly bonus). */
+  extraPay?: ExtraPay;
+  /** Yearly "bonus" income items already in the plan. */
+  bonusItems: Income[];
+  /** The IRS settlement to expect next, from the latest tax return. */
+  taxSettlement?: ExpectedTaxSettlement;
+  /** The yearly IRS settlement item this page put in the plan, if it's still there. */
+  taxItem?: { kind: "income" | "expense"; item: Income | Expense };
   defaultAccountId?: string;
 }
 
@@ -401,7 +425,7 @@ export async function getIncomeView(): Promise<IncomeView> {
   usable.sort((a, b) => a.period.localeCompare(b.period) || a.filePath.localeCompare(b.filePath));
   const history = usable.length > 0 ? buildIncomeHistory(usable as PayslipFiguresInput[], usable[0]!.gross.currency) : undefined;
   const lastPeriod = usable.at(-1)?.period;
-  const [incomes, accounts] = await Promise.all([listRecurringIncomes(), createSqliteAccountRepository(db).list()]);
+  const [incomes, expenses, accounts] = await Promise.all([listRecurringIncomes(), listRecurringExpenses(), createSqliteAccountRepository(db).list()]);
   const estimate = history ? estimateMonthlySalary(history) : undefined;
   const declaredRows = repo.listDeclaredYears();
   const declared: DeclaredYear[] = declaredRows.map((r) => ({ year: r.year, days: r.days, gross: Money.fromMinorUnits(BigInt(r.grossMinorUnits), r.currency) }));
@@ -418,7 +442,12 @@ export async function getIncomeView(): Promise<IncomeView> {
     };
   });
   const summary = summarizeYears(history, declared, history?.currency ?? declared[0]?.gross.currency ?? "EUR", taxYears);
+  const extraPay = history ? detectExtraPay(history) : undefined;
+  const taxLink = repo.getPlanLink(TAX_SETTLEMENT_ROLE);
+  const taxSettlement = expectedTaxSettlement(taxYears);
   const defaultAccount = accounts.find((a) => a.isDefault && a.active) ?? accounts.find((a) => a.active);
+  const linkedTaxItem = taxLink ? (taxLink.kind === "income" ? incomes : expenses).find((i) => i.id === taxLink.itemId) : undefined;
+  const taxItem = taxLink && linkedTaxItem ? { kind: taxLink.kind, item: linkedTaxItem } : undefined;
   return {
     ...(folder ? { folder: folder.path } : {}),
     ...(folder?.lastScanAt ? { lastScanAt: folder.lastScanAt } : {}),
@@ -435,6 +464,10 @@ export async function getIncomeView(): Promise<IncomeView> {
     latest: usable.filter((p) => p.period === lastPeriod),
     ...(estimate ? { estimate } : {}),
     salaryItems: incomes.filter((i) => i.category === "salary"),
+    ...(extraPay ? { extraPay } : {}),
+    bonusItems: incomes.filter((i) => i.category === "bonus" && i.frequency === "annual"),
+    ...(taxSettlement ? { taxSettlement } : {}),
+    ...(taxItem ? { taxItem } : {}),
     ...(defaultAccount ? { defaultAccountId: defaultAccount.id } : {}),
   };
 }
@@ -572,6 +605,70 @@ export async function clearTaxYears(): Promise<void> {
 
 export async function clearCareerStatement(): Promise<void> {
   createSqlitePayslipRepository(await getDb()).replaceDeclaredYears([], (await appNow()).toISOString());
+  emitChange(SCOPE);
+}
+
+/**
+ * Puts a yearly extra (e.g. the bonus) in the plan: a yearly "bonus" income in its month,
+ * on the default account, from its next occurrence. Updates the given item instead.
+ */
+export async function applyExtraPay(month: number, incomeId?: string): Promise<void> {
+  const view = await getIncomeView();
+  const extra = view.extraPay?.months.find((m) => m.month === month);
+  if (!extra) throw new Error("No extra pay in that month");
+  const amount = extra.latest.toDecimalString();
+  const currency = extra.latest.currency;
+  const startDate = nextOccurrence(month, await appTodayIso());
+  const existing = incomeId ? view.bonusItems.find((i) => i.id === incomeId && i.startDate.month === month) : undefined;
+  if (incomeId && !existing) throw new Error("Bonus item not found in that month");
+  if (existing) {
+    await updateRecurringIncome(existing.id, {
+      accountId: existing.accountId,
+      amount,
+      currency,
+      frequency: "annual",
+      startDate,
+      ...(existing.endDate ? { endDate: existing.endDate.toString() } : {}),
+      category: "bonus",
+    });
+  } else {
+    if (!view.defaultAccountId) throw new Error("No account to put the bonus in");
+    await createRecurringIncome({ accountId: view.defaultAccountId, amount, currency, frequency: "annual", startDate, category: "bonus" });
+  }
+  emitChange(SCOPE);
+}
+
+/**
+ * Puts the expected IRS settlement in the plan: a yearly refund (income) or payment
+ * (expense), category "government", from its next occurrence. Replaces an existing one.
+ */
+export async function applyTaxSettlement(): Promise<void> {
+  const view = await getIncomeView();
+  const s = view.taxSettlement;
+  if (!s) throw new Error("No tax data");
+  if (!view.defaultAccountId) throw new Error("No account for the settlement");
+  const isRefund = s.amount.isPositive();
+  const kind = isRefund ? "income" : "expense";
+  const current = view.taxItem;
+  const input = {
+    accountId: current?.item.accountId ?? view.defaultAccountId,
+    amount: s.amount.abs().toDecimalString(),
+    currency: s.amount.currency,
+    frequency: "annual" as const,
+    startDate: nextOccurrence(s.month, await appTodayIso()),
+    category: "government" as const,
+  };
+  let itemId: string;
+  if (current && current.kind === kind) {
+    itemId = current.item.id;
+    if (isRefund) await updateRecurringIncome(itemId, input);
+    else await updateRecurringExpense(itemId, input);
+  } else {
+    // A refund became a payment (or the reverse): replace this page's own item.
+    if (current) await (current.kind === "income" ? deleteRecurringIncome(current.item.id) : deleteRecurringExpense(current.item.id));
+    itemId = (isRefund ? await createRecurringIncome(input) : await createRecurringExpense(input)).id;
+  }
+  createSqlitePayslipRepository(await getDb()).setPlanLink(TAX_SETTLEMENT_ROLE, kind, itemId);
   emitChange(SCOPE);
 }
 

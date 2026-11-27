@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
   applySalaryEstimate,
+  applyExtraPay,
+  applyTaxSettlement,
   CareerStatementError,
   clearCareerStatement,
   clearTaxYears,
@@ -130,4 +132,26 @@ export async function clearTaxYearsAction(lang: string): Promise<void> {
   await clearTaxYears();
   revalidateIncome(lang);
   redirect(`/${lang}/income?tax=removed`);
+}
+
+function revalidatePlan(lang: string): void {
+  for (const page of ["income", "accounts", "loans", "dashboard", "simulation"]) revalidatePath(`/${lang}/${page}`);
+  emitChange("accounts");
+  emitChange("loans");
+}
+
+/** Puts a yearly extra (the bonus) from the payslips in the plan. */
+export async function applyExtraPayAction(lang: string, formData: FormData): Promise<void> {
+  const month = Number(formData.get("month"));
+  const incomeId = String(formData.get("incomeId") ?? "") || undefined;
+  await applyExtraPay(month, incomeId);
+  revalidatePlan(lang);
+  redirect(`/${lang}/income?extras=bonus#extras-title`);
+}
+
+/** Puts the expected yearly IRS settlement in the plan. */
+export async function applyTaxSettlementAction(lang: string): Promise<void> {
+  await applyTaxSettlement();
+  revalidatePlan(lang);
+  redirect(`/${lang}/income?extras=tax#extras-title`);
 }

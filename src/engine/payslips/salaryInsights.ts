@@ -75,7 +75,14 @@ export interface SalaryInsights {
   /** Annual net under three raise scenarios. */
   projections: { year: number; conservative: number; base: number; optimistic: number }[];
   fire?: { monthlyNet: number; options: { savingsRate: number; monthlySaving: number; target: number; years?: number }[] };
-  debt?: { outstanding: number; monthlyPayment: number; annualRate: number; payoff: { monthly: number; years?: number; shareOfNet?: number }[] };
+  debt?: {
+    outstanding: number;
+    monthlyPayment: number;
+    annualRate: number;
+    payoff: { monthly: number; years?: number; shareOfNet?: number }[];
+    /** Putting the yearly bonus into the loans every year (set by the service). */
+    withBonus?: { amount: number; month: number; baselineYears?: number; years?: number; interestSaved: number; yearsSaved?: number };
+  };
   /** From the IRS returns: what was withheld from the salary and each year's settlement. */
   tax?: {
     rows: { year: number; gross: number; withheld: number; withheldRate: number; result?: number; joint?: boolean }[];

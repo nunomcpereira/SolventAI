@@ -881,7 +881,10 @@
       "debtRow": "À {monthly}/mois ({share} du net) → {years} ans",
       "debtNever": "{monthly}/mois ne couvre pas les intérêts",
       "debtNote": "D'après les prêts de l'app ; durées au taux moyen actuel, sans nouvelles hausses.",
-      "sources": "Sources : salaire minimum (Decreto-Lei), gain moyen mensuel (INE/GEP), inflation et indices des loyers, alimentation et énergie (INE), prix des logements (INE/Confidencial Imobiliário), marché IT (Michael Page, Hays, Randstad). Les dernières années sont des estimations. Net moyen ≈ 76 % du brut moyen ; salaire minimum net ≈ 89 %."
+      "sources": "Sources : salaire minimum (Decreto-Lei), gain moyen mensuel (INE/GEP), inflation et indices des loyers, alimentation et énergie (INE), prix des logements (INE/Confidencial Imobiliário), marché IT (Michael Page, Hays, Randstad). Les dernières années sont des estimations. Net moyen ≈ 76 % du brut moyen ; salaire minimum net ≈ 89 %.",
+      "debtBonus": "En mettant le paiement extra de {month} ({amount}) dans les prêts chaque année : dette remboursée en {years} ans au lieu de {baseline}, avec {saved} d'intérêts en moins.",
+      "debtBonusNever": "Même avec le paiement extra de {month} ({amount}) chaque année, la dette n'est pas remboursée en 50 ans.",
+      "debtBonusNote": "Il va d'abord au prêt au taux le plus élevé ; la mensualité reste et la durée raccourcit ; les frais de remboursement anticipé de chaque prêt sont déduits."
     },
     "taxTitle": "IRS (impôts)",
     "taxHint": "Chiffres annuels de tes déclarations d'IRS : tes revenus de l'annexe A (brut, IRS retenu, Sécurité sociale) et la régularisation. Utilisés pour les années sans assez de bulletins. Importe un fichier .json extrait du portail fiscal.",
@@ -891,6 +894,20 @@
     "taxSaved": "Données fiscales importées.",
     "taxRemoved": "Données fiscales supprimées.",
     "taxBadge": "AT",
-    "taxBadgeTitle": "Brut, IRS et Sécurité sociale de la déclaration d'IRS (annexe A)"
+    "taxBadgeTitle": "Brut, IRS et Sécurité sociale de la déclaration d'IRS (annexe A)",
+    "extrasTitle": "Extras dans le plan",
+    "extrasHint": "Paiements au-delà du salaire normal, trouvés dans les bulletins, et la régularisation d'IRS attendue. Ajoute-les pour que la simulation en tienne compte.",
+    "extraRow": "Paiement extra en {month} : ≈ {amount} net vers la banque",
+    "extraRecurring": "Chaque année ({periods})",
+    "extraOnce": "Une seule fois jusqu'ici ({periods})",
+    "extraTypical": "mois normal {amount}",
+    "extraAdd": "Ajouter {amount} par an en {month}",
+    "extraUpdate": "Passer à {amount} en {month}",
+    "extraInPlan": "Dans le plan · {account}",
+    "taxRefundRow": "Remboursement d'IRS attendu : ≈ {amount} en {month} (comme pour {year})",
+    "taxPaymentRow": "Paiement d'IRS attendu : ≈ {amount} en {month} (comme pour {year})",
+    "taxSettlementNote": "Égal à la régularisation de la dernière déclaration (du foyer, si commune). Elle change chaque année : revois-la après la déclaration.",
+    "taxAdd": "Ajouter {amount} par an en {month}",
+    "extrasApplied": "Plan mis à jour."
   }
 }

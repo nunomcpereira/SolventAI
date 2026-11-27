@@ -13,6 +13,8 @@ vi.mock("./seed.js", () => ({ ensureSeeded: async () => {} }));
 import { getDb } from "./db.js";
 import {
   applySalaryEstimate,
+  applyExtraPay,
+  applyTaxSettlement,
   clearCareerStatement,
   clearPayslipFolder,
   clearTaxYears,
@@ -28,9 +30,10 @@ import {
   scanPayslips,
   setPayslipFolder,
 } from "./payslipService.js";
-import { createSqliteAccountRepository, createSqliteIncomeRepository } from "../db/repositories/index.js";
+import { createSqliteAccountRepository, createSqliteExpenseRepository, createSqliteIncomeRepository } from "../db/repositories/index.js";
 import { parseAccount } from "../../domain/accounts/account.js";
 import { parseIncome } from "../../domain/income/income.js";
+import { parseExpense } from "../../domain/expenses/expense.js";
 import { makePayslipPdf, sendysRows } from "../../../fixtures/payslips/makePayslipPdf.js";
 
 let folder: string;
@@ -44,7 +47,7 @@ async function writeSlip(relPath: string, period: string, base?: string) {
 beforeEach(async () => {
   folder = mkdtempSync(join(tmpdir(), "payslips-"));
   const db = await getDb();
-  for (const table of ["payslips", "payslip_exclusions", "declared_career_years", "tax_years", "payslip_folder", "payslip_settings", "payslip_files", "accounts", "incomes", "entity_history"]) db.exec(`DELETE FROM ${table}`);
+  for (const table of ["expenses", "payslips", "payslip_exclusions", "declared_career_years", "tax_years", "payslip_plan_links", "payslip_folder", "payslip_settings", "payslip_files", "accounts", "incomes", "entity_history"]) db.exec(`DELETE FROM ${table}`);
   const base = { currency: "EUR", minimumReserve: { minorUnits: "0", currency: "EUR" }, active: true };
   await createSqliteAccountRepository(db).save(
     parseAccount({ ...base, id: "main", name: "Main", type: "checking", initialBalance: { minorUnits: "0", currency: "EUR" }, isDefault: true }),
@@ -271,5 +274,48 @@ describe("payslipService", () => {
     await clearTaxYears();
     view = await getIncomeView();
     expect(view.taxYears).toEqual([]);
+  });
+
+  it("puts the yearly bonus and the expected IRS settlement in the plan", async () => {
+    for (let m = 1; m <= 8; m++) await writeSlip(`2026/${String(m).padStart(2, "0")}.pdf`, `2026-${String(m).padStart(2, "0")}`, m === 4 ? "9.000,00" : undefined);
+    await setPayslipFolder(folder);
+    await importTaxYears(JSON.stringify([{ year: 2025, gross: "40000", withheld: "9000", socialSecurity: "4400", householdResult: "-1500.25", joint: true }]));
+    const view = await getIncomeView();
+    expect(view.extraPay?.months).toEqual([expect.objectContaining({ month: 4, recurring: false })]);
+    expect(view.extraPay?.months[0]?.latest.toDecimalString()).toBe("6000.00");
+    expect(view.taxSettlement).toMatchObject({ basedOn: 2025, month: 8 });
+
+    await applyExtraPay(4);
+    const incomes = await createSqliteIncomeRepository(await getDb()).list();
+    const bonus = incomes.find((i) => i.category === "bonus");
+    expect(bonus).toMatchObject({ frequency: "annual", accountId: "main" });
+    expect(bonus?.amount.toDecimalString()).toBe("6000.00");
+    expect(bonus?.startDate.month).toBe(4);
+
+    // The user's own yearly tax expense (e.g. property tax) is never touched.
+    const expenseRepo = createSqliteExpenseRepository(await getDb());
+    await expenseRepo.save(
+      parseExpense({ id: "imi", accountId: "main", amount: { minorUnits: "40000", currency: "EUR" }, frequency: "annual", startDate: "2026-05-01", category: "government" }),
+    );
+    await applyTaxSettlement();
+    await applyTaxSettlement();
+    const expenses = (await expenseRepo.list()).filter((e) => e.category === "government");
+    expect(expenses).toHaveLength(2);
+    expect(expenses.find((e) => e.id === "imi")?.amount.toDecimalString()).toBe("400.00");
+    const settlement = expenses.find((e) => e.id !== "imi");
+    expect(settlement?.amount.toDecimalString()).toBe("1500.25");
+    expect(settlement?.startDate.month).toBe(8);
+    expect((await getIncomeView()).taxItem?.item.id).toBe(settlement?.id);
+
+    // A refund next year replaces this page's own expense with an income.
+    await importTaxYears(JSON.stringify([{ year: 2026, gross: "40000", withheld: "9000", socialSecurity: "4400", householdResult: "800" }]));
+    await applyTaxSettlement();
+    expect((await expenseRepo.list()).map((e) => e.id)).toEqual(["imi"]);
+    const refund = (await createSqliteIncomeRepository(await getDb()).list()).find((i) => i.category === "government");
+    expect(refund?.amount.toDecimalString()).toBe("800.00");
+    expect(refund?.startDate.month).toBe(7);
+
+    // A one-off extra in another month never overwrites the April bonus.
+    await expect(applyExtraPay(5, bonus!.id)).rejects.toThrow();
   });
 });

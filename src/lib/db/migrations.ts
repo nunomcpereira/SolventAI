@@ -344,4 +344,16 @@ export const MIGRATIONS: Migration[] = [
       );
     `,
   },
+  {
+    // Plan items the payslips page created (e.g. the yearly IRS settlement), so it
+    // updates its own item and never one the user made for something else.
+    id: "0020_payslip_plan_links",
+    sql: `
+      CREATE TABLE payslip_plan_links (
+        role TEXT PRIMARY KEY,
+        kind TEXT NOT NULL,
+        item_id TEXT NOT NULL
+      );
+    `,
+  },
 ];

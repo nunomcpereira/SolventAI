@@ -10,6 +10,8 @@ import { IncomeHistoryChart, type IncomeHistoryPoint } from "../../../components
 import { IncomeHistoryTable, type IncomeYearRow } from "../../../components/income/IncomeHistoryTable.js";
 import {
   applySalaryAction,
+  applyExtraPayAction,
+  applyTaxSettlementAction,
   clearCareerStatementAction,
   clearTaxYearsAction,
   excludePayslipAction,
@@ -68,6 +70,8 @@ export default async function IncomePage({ params, searchParams }: { params: Pro
             ? t.careerSaved
             : param(sp, "career") === "removed"
               ? t.careerRemoved
+              : param(sp, "extras")
+                ? t.extrasApplied
               : param(sp, "tax") === "saved"
                 ? t.taxSaved
                 : param(sp, "tax") === "removed"
@@ -102,9 +106,11 @@ export default async function IncomePage({ params, searchParams }: { params: Pro
           <LatestCard payslips={view.latest} t={t} lang={lang} />
           <SalaryCard view={view} t={t} lang={lang} accountName={accountName} />
         </div>
-      ) : view.folder ? (
-        <p className="text-body-md text-on-surface-variant">{t.empty}</p>
       ) : null}
+      {view.extraPay?.months.length || view.taxSettlement ? (
+        <ExtrasCard view={view} t={t} lang={lang} accountName={accountName} />
+      ) : null}
+      {!view.history && view.folder ? <p className="text-body-md text-on-surface-variant">{t.empty}</p> : null}
       {view.summary.years.length > 0 ? <HistoryCard view={view} t={t} lang={lang} /> : null}
       <CareerCard view={view} t={t} lang={lang} upload={dict.upload} />
       <TaxCard view={view} t={t} lang={lang} upload={dict.upload} />
@@ -468,6 +474,78 @@ function TaxCard({ view, t, lang, upload }: { view: IncomeView; t: T; lang: stri
           <button type="submit" className={BUTTON_SECONDARY}>{t.taxImport}</button>
         </div>
       </form>
+    </section>
+  );
+}
+
+function ExtrasCard({ view, t, lang, accountName }: { view: IncomeView; t: T; lang: string; accountName: Map<string, string> }) {
+  const monthName = (m: number) => new Intl.DateTimeFormat(localeFor(lang), { month: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2000, m - 1, 15)));
+  const extras = [...(view.extraPay?.months ?? [])].sort((a, b) => Number(b.recurring) - Number(a.recurring) || b.latest.compare(a.latest));
+  const s = view.taxSettlement;
+  const taxItem = view.taxItem;
+  const taxUpToDate = s && taxItem && taxItem.kind === (s.amount.isPositive() ? "income" : "expense") && taxItem.item.amount.equals(s.amount.abs());
+  return (
+    <section className={CARD} aria-labelledby="extras-title">
+      <div>
+        <h2 id="extras-title" className="text-headline-sm text-on-surface">{t.extrasTitle}</h2>
+        <p className="text-label-md text-on-surface-variant mt-1">{t.extrasHint}</p>
+      </div>
+      <ul className="flex flex-col gap-3">
+        {extras.map((e) => {
+          const amount = formatMoney(e.latest, lang);
+          const bonusItem = view.bonusItems.find((i) => i.startDate.month === e.month);
+          const upToDate = bonusItem && bonusItem.amount.equals(e.latest);
+          return (
+            <li key={e.month} className="flex flex-col gap-1.5 border-t border-outline-variant pt-3 first:border-t-0 first:pt-0">
+              <p className="text-body-md text-on-surface">
+                {t.extraRow.replace("{month}", monthName(e.month)).replace("{amount}", amount)}
+              </p>
+              <p className="text-label-sm text-on-surface-variant">
+                {(e.recurring ? t.extraRecurring : t.extraOnce).replace("{periods}", e.occurrences.map((o) => monthLabel(o.period, lang)).join(", "))}
+                {" · "}
+                {t.extraTypical.replace("{amount}", formatMoney(view.extraPay!.typicalMonth, lang))}
+              </p>
+              {upToDate ? (
+                <p className="flex items-center gap-1 text-label-md text-status-healthy">
+                  <span className="material-symbols-outlined" aria-hidden style={{ fontSize: "16px" }}>check_circle</span>
+                  {t.extraInPlan.replace("{account}", accountName.get(bonusItem!.accountId) ?? bonusItem!.accountId)}
+                </p>
+              ) : (
+                <form action={applyExtraPayAction.bind(null, lang)}>
+                  <input type="hidden" name="month" value={e.month} />
+                  {bonusItem ? <input type="hidden" name="incomeId" value={bonusItem.id} /> : null}
+                  <button type="submit" className={BUTTON_SECONDARY}>
+                    {(bonusItem ? t.extraUpdate : t.extraAdd).replace("{amount}", amount).replace("{month}", monthName(e.month))}
+                  </button>
+                </form>
+              )}
+            </li>
+          );
+        })}
+        {s ? (
+          <li className="flex flex-col gap-1.5 border-t border-outline-variant pt-3 first:border-t-0 first:pt-0">
+            <p className="text-body-md text-on-surface">
+              {(s.amount.isPositive() ? t.taxRefundRow : t.taxPaymentRow)
+                .replace("{amount}", formatMoney(s.amount.abs(), lang))
+                .replace("{month}", monthName(s.month))
+                .replace("{year}", String(s.basedOn))}
+            </p>
+            <p className="text-label-sm text-on-surface-variant">{t.taxSettlementNote}</p>
+            {taxUpToDate && taxItem ? (
+              <p className="flex items-center gap-1 text-label-md text-status-healthy">
+                <span className="material-symbols-outlined" aria-hidden style={{ fontSize: "16px" }}>check_circle</span>
+                {t.extraInPlan.replace("{account}", accountName.get(taxItem.item.accountId) ?? taxItem.item.accountId)}
+              </p>
+            ) : (
+              <form action={applyTaxSettlementAction.bind(null, lang)}>
+                <button type="submit" className={BUTTON_SECONDARY}>
+                  {(taxItem ? t.extraUpdate : t.taxAdd).replace("{amount}", formatMoney(s.amount.abs(), lang)).replace("{month}", monthName(s.month))}
+                </button>
+              </form>
+            )}
+          </li>
+        ) : null}
+      </ul>
     </section>
   );
 }
