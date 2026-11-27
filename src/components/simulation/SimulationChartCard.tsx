@@ -106,6 +106,10 @@ export function SimulationChartCard({
   ratePercentLabel,
   effortRatePercentLabel,
   liquidityLegend,
+  withoutPrepayments,
+  withoutPrepaymentsLabel,
+  assetsLabel,
+  netWorthLabel,
   events,
   actual,
   actualLabel,
@@ -148,6 +152,11 @@ export function SimulationChartCard({
   ratePercentLabel: string;
   effortRatePercentLabel: string;
   liquidityLegend?: string;
+  withoutPrepayments?: SimulationProjectionPoint[];
+  withoutPrepaymentsLabel?: string;
+  /** Row labels for the assets' value and net worth — rows shown only when given. */
+  assetsLabel?: string;
+  netWorthLabel?: string;
   events: ChartEventMarker[];
   actual?: { date: string; totalLiquidity: string }[];
   actualLabel?: string;
@@ -313,6 +322,7 @@ export function SimulationChartCard({
             ratePercentLabel={ratePercentLabel}
             effortRatePercentLabel={effortRatePercentLabel}
             {...(liquidityLegend ? { liquidityLegend } : {})}
+            {...(withoutPrepayments && withoutPrepaymentsLabel ? { withoutPrepayments, withoutPrepaymentsLabel } : {})}
             events={events}
             {...(actual ? { actual } : {})}
             {...(actualLabel ? { actualLabel } : {})}
@@ -394,6 +404,21 @@ export function SimulationChartCard({
               <td className="py-2 pr-4 text-on-surface">{money(shownBasePoint?.totalDebtService)}</td>
               {hasDistinctScenario ? <td className="py-2 pr-4 text-on-surface">{money(shownScenarioPoint?.totalDebtService)}</td> : null}
             </tr>
+
+            {assetsLabel ? (
+              <tr className="border-b border-outline-variant">
+                <td className="py-2 pr-4 text-on-surface">{assetsLabel}</td>
+                <td className="py-2 pr-4 text-on-surface">{money(shownBasePoint?.assetsValue)}</td>
+                {hasDistinctScenario ? <td className="py-2 pr-4 text-on-surface">{money(shownScenarioPoint?.assetsValue)}</td> : null}
+              </tr>
+            ) : null}
+            {netWorthLabel ? (
+              <tr className="border-b border-outline-variant">
+                <td className="py-2 pr-4 text-on-surface font-semibold">{netWorthLabel}</td>
+                <td className="py-2 pr-4 text-on-surface font-semibold">{money(shownBasePoint?.netWorth)}</td>
+                {hasDistinctScenario ? <td className="py-2 pr-4 text-on-surface font-semibold">{money(shownScenarioPoint?.netWorth)}</td> : null}
+              </tr>
+            ) : null}
 
             <SectionHeaderRow label={accountBalancesTitle} colSpan={hasDistinctScenario ? 3 : 2} />
             {accounts.map((account) => (

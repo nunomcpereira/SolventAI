@@ -356,4 +356,20 @@ export const MIGRATIONS: Migration[] = [
       );
     `,
   },
+  {
+    // Things owned outside the bank accounts (home, apartment, car), for net worth.
+    id: "0021_assets",
+    sql: `
+      CREATE TABLE assets (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        value_minor_units TEXT NOT NULL,
+        currency TEXT NOT NULL,
+        valued_at TEXT NOT NULL,
+        annual_change_rate TEXT NOT NULL,
+        acquired_on TEXT
+      );
+    `,
+  },
 ];

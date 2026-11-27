@@ -46,7 +46,9 @@
     "savingsTrend": "Tendência de poupança (média {amount}/mês)",
     "balanceDriftAll": "Todas as contas",
     "balanceDriftChooser": "Mostrar o gráfico para",
-    "balanceDriftSubtitleAll": "Todas as contas ativas em conjunto — a diferença entre o saldo projetado e os saldos reais inseridos é a sua despesa não contabilizada. Mover dinheiro entre as suas contas não a altera."
+    "balanceDriftSubtitleAll": "Todas as contas ativas em conjunto — a diferença entre o saldo projetado e os saldos reais inseridos é a sua despesa não contabilizada. Mover dinheiro entre as suas contas não a altera.",
+    "netWorth": "Património líquido",
+    "netWorthHint": "Liquidez + ativos ({assets}) − dívida."
   },
   "accounts": {
     "title": "Rendimentos e saldos",
@@ -104,7 +106,32 @@
     "transferAmount": "Montante",
     "transferStartDate": "Primeira transferência",
     "transferDescription": "Descrição",
-    "transferRoute": "Origem → destino"
+    "transferRoute": "Origem → destino",
+    "assetsTitle": "Ativos (património)",
+    "assetsHelp": "Casa, apartamento, carro: o que tens fora das contas. Entram no património líquido (liquidez + ativos − dívida) no painel e na simulação.",
+    "assetName": "Nome",
+    "assetKind": "Tipo",
+    "assetKinds": {
+      "home": "Habitação própria",
+      "property": "Imóvel",
+      "vehicle": "Veículo",
+      "other": "Outro"
+    },
+    "assetValue": "Valor",
+    "assetValuedAt": "Valor à data de",
+    "assetAnnualChange": "Variação anual (%)",
+    "assetAnnualChangeHint": "Positivo se valoriza (casa, p.ex. 3), negativo se desvaloriza (carro, p.ex. -15).",
+    "assetAcquiredOn": "Comprado em",
+    "assetValueToday": "Valor hoje",
+    "assetsTotal": "Total hoje",
+    "addAsset": "Adicionar ativo",
+    "noAssets": "Ainda não tens ativos.",
+    "assetErrors": {
+      "name": "Indica um nome.",
+      "value": "Valor inválido.",
+      "date": "Data inválida.",
+      "rate": "Variação anual inválida (p.ex. 3 ou -15)."
+    }
   },
   "loans": {
     "title": "Empréstimos e despesas",
@@ -273,6 +300,22 @@
     "noEventsYet": "Ainda não há eventos.",
     "scenarioEvents": "Eventos do cenário",
     "orphanEvent": "Ignorado: o item deste evento já não existe. Edita-o ou apaga-o.",
+    "withoutPrepaymentsLegend": "Liquidez — {name} sem amortizações",
+    "prepaymentEffectsTitle": "Efeito das amortizações",
+    "peLiquidityGap": "Em {date} terás {amount} a menos nas contas do que sem amortizar (linha a tracejado no gráfico).",
+    "peCashOut": "Sai da conta",
+    "pePayment": "Prestação",
+    "peInstalmentsFewer": "Prestações a menos",
+    "peInterestSaved": "Juros poupados",
+    "peNetGain": "Ganho líquido (juros − penalização)",
+    "peBreakEven": "Recuperas o dinheiro em",
+    "peBreakEvenValue": "{years} anos ({months} meses)",
+    "peNotApplied": "Não simulada: só a primeira amortização de cada empréstimo entra na simulação.",
+    "peNoData": "Faltam dados de taxa para calcular.",
+    "netWorthTitle": "Património líquido",
+    "netWorthHelp": "Liquidez nas contas + valor dos ativos − dívida por pagar.",
+    "assetsRow": "Ativos (casa, carro…)",
+    "netWorthRow": "Património líquido",
     "liquidityLegend": "Liquidez — {name}",
     "incomeLegend": "Rendimento",
     "dtiShortLabel": "DTI",

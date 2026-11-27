@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { createAsset, updateAsset, deleteAsset, AssetInputError, type AssetInput } from "../../../lib/services/assetsService.js";
 import { createAccount, listAccounts, updateAccountBalance, deleteAccount, renameAccount, setDefaultAccount } from "../../../lib/services/accountsService.js";
 import { type IncomeCategory } from "../../../domain/income/income.js";
 import { createRecurringIncome, updateRecurringIncome, deleteRecurringIncome } from "../../../lib/services/recurringItemsService.js";
@@ -138,5 +140,38 @@ export async function deleteRecurringTransferAction(lang: string, formData: Form
   const id = String(formData.get("transferId") ?? "");
   if (!id) return;
   await deleteRecurringTransfer(id);
+  revalidateAccountDependents(lang);
+}
+
+function assetInputFrom(formData: FormData): AssetInput {
+  const acquiredOn = String(formData.get("acquiredOn") ?? "");
+  return {
+    name: String(formData.get("name") ?? ""),
+    kind: String(formData.get("kind") ?? "other"),
+    value: String(formData.get("value") ?? ""),
+    currency: String(formData.get("assetCurrency") ?? "EUR"),
+    valuedAt: String(formData.get("valuedAt") ?? ""),
+    annualChangePercent: String(formData.get("annualChangePercent") ?? "0"),
+    ...(acquiredOn ? { acquiredOn } : {}),
+  };
+}
+
+/** Saves an asset (new when there's no assetId); a bad field comes back as ?assetError=. */
+export async function saveAssetAction(lang: string, formData: FormData): Promise<void> {
+  const id = String(formData.get("assetId") ?? "");
+  try {
+    if (id) await updateAsset(id, assetInputFrom(formData));
+    else await createAsset(assetInputFrom(formData));
+  } catch (error) {
+    if (error instanceof AssetInputError) redirect(`/${lang}/accounts?assetError=${error.code}#assets`);
+    throw error;
+  }
+  revalidateAccountDependents(lang);
+}
+
+export async function deleteAssetAction(lang: string, formData: FormData): Promise<void> {
+  const id = String(formData.get("assetId") ?? "");
+  if (!id) return;
+  await deleteAsset(id);
   revalidateAccountDependents(lang);
 }

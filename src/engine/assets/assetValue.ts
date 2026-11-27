@@ -1,0 +1,38 @@
+import { IsoDate } from "../dates/isoDate.js";
+import { Money } from "../money/money.js";
+
+/**
+ * Something owned outside the bank accounts (a home, an apartment, a car) that counts
+ * towards net worth. Its value is known on one date and changes by a yearly rate from
+ * there: positive for a home that appreciates, negative for a car that depreciates.
+ */
+export type AssetKind = "home" | "property" | "vehicle" | "other";
+
+export const ASSET_KINDS: readonly AssetKind[] = ["home", "property", "vehicle", "other"];
+
+export interface Asset {
+  id: string;
+  name: string;
+  kind: AssetKind;
+  value: Money;
+  /** Date `value` was known on. */
+  valuedAt: IsoDate;
+  /** Yearly change as a fraction, e.g. 0.03 or -0.15. */
+  annualChangeRate: number;
+  /** Date it was bought — worth nothing before it. */
+  acquiredOn?: IsoDate;
+}
+
+function monthsBetween(from: IsoDate, to: IsoDate): number {
+  return (to.year - from.year) * 12 + (to.month - from.month) + (to.day - from.day) / 30;
+}
+
+/** The asset's value on `date`, compounding its yearly rate from `valuedAt` (both ways). */
+export function assetValueAt(asset: Asset, date: IsoDate): Money {
+  if (asset.acquiredOn && date.isBefore(asset.acquiredOn)) return Money.zero(asset.value.currency);
+  // A depreciation of -100% or worse leaves nothing.
+  if (asset.annualChangeRate <= -1) return date.isBefore(asset.valuedAt) ? asset.value : Money.zero(asset.value.currency);
+  const factor = Math.pow(1 + asset.annualChangeRate, monthsBetween(asset.valuedAt, date) / 12);
+  const minor = Math.round(Number(asset.value.minorUnits) * factor);
+  return Money.fromMinorUnits(BigInt(Math.max(0, minor)), asset.value.currency);
+}

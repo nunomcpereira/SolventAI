@@ -46,7 +46,9 @@
     "savingsTrend": "Spartrend (Ø {amount}/Monat)",
     "balanceDriftAll": "Alle Konten",
     "balanceDriftChooser": "Diagramm anzeigen für",
-    "balanceDriftSubtitleAll": "Alle aktiven Konten zusammen – die Lücke zwischen Prognose und den eingegebenen tatsächlichen Kontoständen sind Ihre nicht erfassten Ausgaben. Umbuchungen zwischen eigenen Konten ändern sie nicht."
+    "balanceDriftSubtitleAll": "Alle aktiven Konten zusammen – die Lücke zwischen Prognose und den eingegebenen tatsächlichen Kontoständen sind Ihre nicht erfassten Ausgaben. Umbuchungen zwischen eigenen Konten ändern sie nicht.",
+    "netWorth": "Nettovermögen",
+    "netWorthHint": "Liquidität + Vermögenswerte ({assets}) − Schulden."
   },
   "accounts": {
     "title": "Einkommen und Salden",
@@ -104,7 +106,32 @@
     "transferAmount": "Betrag",
     "transferStartDate": "Erste Ausführung",
     "transferDescription": "Beschreibung",
-    "transferRoute": "Von → nach"
+    "transferRoute": "Von → nach",
+    "assetsTitle": "Vermögenswerte",
+    "assetsHelp": "Haus, Wohnung, Auto: was du außerhalb der Konten besitzt. Sie zählen zum Nettovermögen (Liquidität + Vermögenswerte − Schulden) im Dashboard und in der Simulation.",
+    "assetName": "Name",
+    "assetKind": "Art",
+    "assetKinds": {
+      "home": "Eigenheim",
+      "property": "Immobilie",
+      "vehicle": "Fahrzeug",
+      "other": "Sonstiges"
+    },
+    "assetValue": "Wert",
+    "assetValuedAt": "Wert zum",
+    "assetAnnualChange": "Jährliche Änderung (%)",
+    "assetAnnualChangeHint": "Positiv bei Wertsteigerung (Haus, z. B. 3), negativ bei Wertverlust (Auto, z. B. -15).",
+    "assetAcquiredOn": "Gekauft am",
+    "assetValueToday": "Wert heute",
+    "assetsTotal": "Summe heute",
+    "addAsset": "Vermögenswert hinzufügen",
+    "noAssets": "Noch keine Vermögenswerte.",
+    "assetErrors": {
+      "name": "Gib einen Namen ein.",
+      "value": "Ungültiger Wert.",
+      "date": "Ungültiges Datum.",
+      "rate": "Ungültige jährliche Änderung (z. B. 3 oder -15)."
+    }
   },
   "loans": {
     "title": "Kredite und Ausgaben",
@@ -273,6 +300,22 @@
     "noEventsYet": "Noch keine Ereignisse.",
     "scenarioEvents": "Szenario-Ereignisse",
     "orphanEvent": "Ignoriert: Das Element dieses Ereignisses existiert nicht mehr. Bearbeiten oder löschen.",
+    "withoutPrepaymentsLegend": "Liquidität — {name} ohne Sondertilgungen",
+    "prepaymentEffectsTitle": "Wirkung der Sondertilgungen",
+    "peLiquidityGap": "Im {date} hast du {amount} weniger auf den Konten als ohne Sondertilgung (gestrichelte Linie im Diagramm).",
+    "peCashOut": "Abfluss vom Konto",
+    "pePayment": "Rate",
+    "peInstalmentsFewer": "Weniger Raten",
+    "peInterestSaved": "Gesparte Zinsen",
+    "peNetGain": "Nettogewinn (Zinsen − Gebühr)",
+    "peBreakEven": "Geld zurück nach",
+    "peBreakEvenValue": "{years} Jahren ({months} Monaten)",
+    "peNotApplied": "Nicht simuliert: Nur die erste Sondertilgung je Kredit wird simuliert.",
+    "peNoData": "Zinsdaten fehlen.",
+    "netWorthTitle": "Nettovermögen",
+    "netWorthHelp": "Guthaben auf den Konten + Wert der Vermögenswerte − Restschuld.",
+    "assetsRow": "Vermögenswerte (Haus, Auto…)",
+    "netWorthRow": "Nettovermögen",
     "liquidityLegend": "Liquidität — {name}",
     "incomeLegend": "Einkommen",
     "dtiShortLabel": "DTI",

@@ -46,7 +46,9 @@
     "savingsTrend": "Savings trend ({amount}/mo avg)",
     "balanceDriftAll": "All accounts",
     "balanceDriftChooser": "Show the chart for",
-    "balanceDriftSubtitleAll": "All active accounts together — the gap between what was projected and the real balances you entered is your unaccounted spending. Moving money between your own accounts doesn't change it."
+    "balanceDriftSubtitleAll": "All active accounts together — the gap between what was projected and the real balances you entered is your unaccounted spending. Moving money between your own accounts doesn't change it.",
+    "netWorth": "Net worth",
+    "netWorthHint": "Liquidity + assets ({assets}) − debt."
   },
   "accounts": {
     "title": "Income and balances",
@@ -104,7 +106,32 @@
     "transferAmount": "Transfer amount",
     "transferStartDate": "First transfer",
     "transferDescription": "Description",
-    "transferRoute": "Route"
+    "transferRoute": "Route",
+    "assetsTitle": "Assets (net worth)",
+    "assetsHelp": "Home, apartment, car: what you own outside the accounts. They count in net worth (liquidity + assets − debt) on the dashboard and in the simulation.",
+    "assetName": "Name",
+    "assetKind": "Kind",
+    "assetKinds": {
+      "home": "Own home",
+      "property": "Property",
+      "vehicle": "Vehicle",
+      "other": "Other"
+    },
+    "assetValue": "Value",
+    "assetValuedAt": "Value as of",
+    "assetAnnualChange": "Yearly change (%)",
+    "assetAnnualChangeHint": "Positive if it gains value (home, e.g. 3), negative if it loses value (car, e.g. -15).",
+    "assetAcquiredOn": "Bought on",
+    "assetValueToday": "Value today",
+    "assetsTotal": "Total today",
+    "addAsset": "Add asset",
+    "noAssets": "No assets yet.",
+    "assetErrors": {
+      "name": "Enter a name.",
+      "value": "Invalid value.",
+      "date": "Invalid date.",
+      "rate": "Invalid yearly change (e.g. 3 or -15)."
+    }
   },
   "loans": {
     "title": "Loans and expenses",
@@ -273,6 +300,22 @@
     "noEventsYet": "No events yet.",
     "scenarioEvents": "Scenario events",
     "orphanEvent": "Ignored: this event's item no longer exists. Edit or delete it.",
+    "withoutPrepaymentsLegend": "Liquidity — {name} without prepayments",
+    "prepaymentEffectsTitle": "What the prepayments do",
+    "peLiquidityGap": "By {date} you'll have {amount} less in the accounts than without prepaying (dashed line on the chart).",
+    "peCashOut": "Leaves the account",
+    "pePayment": "Instalment",
+    "peInstalmentsFewer": "Fewer instalments",
+    "peInterestSaved": "Interest saved",
+    "peNetGain": "Net gain (interest − penalty)",
+    "peBreakEven": "Cash back after",
+    "peBreakEvenValue": "{years} years ({months} months)",
+    "peNotApplied": "Not simulated: only the first prepayment per loan is simulated.",
+    "peNoData": "Missing rate data to calculate.",
+    "netWorthTitle": "Net worth",
+    "netWorthHelp": "Cash in the accounts + value of the assets − debt still owed.",
+    "assetsRow": "Assets (home, car…)",
+    "netWorthRow": "Net worth",
     "liquidityLegend": "Liquidity — {name}",
     "incomeLegend": "Income",
     "dtiShortLabel": "DTI",

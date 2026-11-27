@@ -73,6 +73,8 @@ export function ComparisonChart({
   ratePercentLabel,
   effortRatePercentLabel,
   liquidityLegend,
+  withoutPrepayments,
+  withoutPrepaymentsLabel,
   events,
   actual,
   actualLabel,
@@ -95,6 +97,9 @@ export function ComparisonChart({
   /** Legend name for a liquidity line, "{name}" replaced with the scenario's name, so the
    * lines read as the balance across accounts rather than just a scenario name. */
   liquidityLegend?: string;
+  /** The scenario's liquidity without its prepayments, drawn dashed beside the scenario's. */
+  withoutPrepayments?: SimulationProjectionPoint[];
+  withoutPrepaymentsLabel?: string;
   events?: ChartEventMarker[];
   /** Sparse real-balance checkpoints, overlaid on the same liquidity axis wherever their
    * date matches a plotted month — see historyReplayService.computeHistoricalProjection. */
@@ -139,6 +144,7 @@ export function ComparisonChart({
       loanPayments: Number(scenario[i]?.totalDebtService ?? b.totalDebtService),
       expenses: Number(scenario[i]?.totalExpenses ?? b.totalExpenses),
       debt: Number(scenario[i]?.totalOutstandingDebt ?? b.totalOutstandingDebt),
+      ...(withoutPrepayments?.[i] ? { withoutPrepayments: Number(withoutPrepayments[i]!.totalLiquidity) } : {}),
       ratePercent: scenario[i]?.debtServiceRatePercent ?? b.debtServiceRatePercent,
       ...(actualValue !== undefined ? { actual: actualValue } : {}),
     };
@@ -212,6 +218,18 @@ export function ComparisonChart({
         ))}
         <Line yAxisId="liquidity" type="monotone" dataKey="base" name={liquidityName(baseLabel)} stroke={CHART.muted} strokeWidth={2} dot={false} />
         <Line yAxisId="liquidity" type="monotone" dataKey="scenario" name={liquidityName(scenarioLabel)} stroke={CHART.accent} strokeWidth={3} dot={false} />
+        {withoutPrepayments && withoutPrepaymentsLabel ? (
+          <Line
+            yAxisId="liquidity"
+            type="monotone"
+            dataKey="withoutPrepayments"
+            name={withoutPrepaymentsLabel}
+            stroke={CHART.accent}
+            strokeWidth={2}
+            strokeDasharray="6 4"
+            dot={false}
+          />
+        ) : null}
         <Line yAxisId="liquidity" type="monotone" dataKey="debt" name={currentDebtLabel} stroke={CHART.debt} strokeWidth={2} dot={false} />
         {actualLabel ? (
           <Line yAxisId="liquidity" type="linear" dataKey="actual" name={actualLabel} stroke={CHART.actual} strokeWidth={1.5} dot={{ r: 3, strokeWidth: 1.5, fill: CHART.dotFill }} connectNulls />

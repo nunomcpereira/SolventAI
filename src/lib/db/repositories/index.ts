@@ -13,3 +13,4 @@ export { createSqliteEntityHistoryRepository } from "./sqliteEntityHistoryReposi
 export { createSqliteRecurringTransferRepository } from "./sqliteRecurringTransferRepository.js";
 export { createSqliteBankImportRepository } from "./sqliteBankImportRepository.js";
 export { createSqlitePayslipRepository } from "./sqlitePayslipRepository.js";
+export { createSqliteAssetRepository } from "./sqliteAssetRepository.js";

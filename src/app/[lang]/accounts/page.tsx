@@ -18,6 +18,10 @@ import { listRecurringTransfers } from "../../../lib/services/recurringTransfers
 import { appTodayIso } from "../../../lib/services/db.js";
 import { InlineTransferRow } from "../../../components/transfers/InlineTransferRow.js";
 import { TransferEntryForm } from "../../../components/transfers/TransferEntryForm.js";
+import { AssetsCard, type AssetRow } from "../../../components/accounts/AssetsCard.js";
+import { listAssets, assetsValuer } from "../../../lib/services/assetsService.js";
+import { assetValueAt } from "../../../engine/assets/assetValue.js";
+import { IsoDate } from "../../../engine/dates/isoDate.js";
 import { LiveRefresh } from "../../../components/ui/LiveRefresh.js";
 import { InlineRecurringItemRow } from "../../../components/ui/InlineRecurringItemRow.js";
 import {
@@ -29,6 +33,8 @@ import {
   updateRecurringIncomeAction,
   deleteRecurringIncomeAction,
   setDefaultAccountAction,
+  saveAssetAction,
+  deleteAssetAction,
   createRecurringTransferAction,
   updateRecurringTransferAction,
   deleteRecurringTransferAction,
@@ -38,16 +44,24 @@ function isSupportedLanguage(value: string): value is Language {
   return (SUPPORTED_LANGUAGES as readonly string[]).includes(value);
 }
 
-export default async function AccountsPage({ params }: { params: Promise<{ lang: string }> }) {
+export default async function AccountsPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ lang: string }>;
+  searchParams: Promise<{ assetError?: string }>;
+}) {
   const { lang } = await params;
+  const { assetError } = await searchParams;
   if (!isSupportedLanguage(lang)) notFound();
   const dict = getDictionary(lang);
-  const [accounts, settings, incomes, transfers, today] = await Promise.all([
+  const [accounts, settings, incomes, transfers, today, assets] = await Promise.all([
     listAccounts(),
     getSettings(),
     listRecurringIncomes(),
     listRecurringTransfers(),
     appTodayIso(),
+    listAssets(),
   ]);
   const accountTypeOptions = getAccountTypeOptions(settings);
   const incomeCategoryOptions = getIncomeCategoryOptions(settings);
@@ -113,6 +127,22 @@ export default async function AccountsPage({ params }: { params: Promise<{ lang:
     save: dict.accounts.saveRecurringTransfer,
     frequencies: frequencyLabelMap,
   };
+
+  const todayDate = IsoDate.fromString(today);
+  const valueAll = await assetsValuer(currency);
+  const assetRows: AssetRow[] = assets.map((a) => ({
+    id: a.id,
+    name: a.name,
+    kind: a.kind,
+    value: a.value.toDecimalString(),
+    currency: a.value.currency,
+    valuedAt: a.valuedAt.toString(),
+    annualChangePercent: String(+(a.annualChangeRate * 100).toFixed(4)),
+    ...(a.acquiredOn ? { acquiredOn: a.acquiredOn.toString() } : {}),
+    valueToday: formatMoney(assetValueAt(a, todayDate), lang),
+  }));
+  const assetErrorText =
+    assetError === "name" || assetError === "value" || assetError === "date" || assetError === "rate" ? dict.accounts.assetErrors[assetError] : undefined;
 
   return (
     <div className="flex flex-col gap-stack-lg w-full">
@@ -464,6 +494,34 @@ export default async function AccountsPage({ params }: { params: Promise<{ lang:
           </div>
         )}
       </div>
+
+      <AssetsCard
+        rows={assetRows}
+        {...(assets.length > 0 ? { total: formatMoney(valueAll(today), lang) } : {})}
+        defaultCurrency={currency}
+        today={today}
+        saveAction={saveAssetAction.bind(null, lang)}
+        deleteAction={deleteAssetAction.bind(null, lang)}
+        labels={{
+          title: dict.accounts.assetsTitle,
+          help: dict.accounts.assetsHelp,
+          name: dict.accounts.assetName,
+          kind: dict.accounts.assetKind,
+          kinds: dict.accounts.assetKinds,
+          value: dict.accounts.assetValue,
+          valuedAt: dict.accounts.assetValuedAt,
+          annualChange: dict.accounts.assetAnnualChange,
+          annualChangeHint: dict.accounts.assetAnnualChangeHint,
+          acquiredOn: dict.accounts.assetAcquiredOn,
+          valueToday: dict.accounts.assetValueToday,
+          total: dict.accounts.assetsTotal,
+          add: dict.accounts.addAsset,
+          save: dict.accounts.save,
+          delete: dict.accounts.delete,
+          empty: dict.accounts.noAssets,
+          ...(assetErrorText ? { error: assetErrorText } : {}),
+        }}
+      />
     </div>
   );
 }

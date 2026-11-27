@@ -16,6 +16,8 @@ import { LiveRefresh } from "../../../components/ui/LiveRefresh.js";
 import { MonthKeyboardNav } from "../../../components/ui/MonthKeyboardNav.js";
 import { OriginalDashboard } from "../../../components/original/OriginalDashboard.js";
 import { getTheme } from "../../../lib/themeServer.js";
+import { listAssets, assetsValuer } from "../../../lib/services/assetsService.js";
+import { appTodayIso } from "../../../lib/services/db.js";
 import {
   createDashboardAccountAction,
   createDashboardLoanAction,
@@ -178,6 +180,10 @@ export default async function DashboardPage({
 
   // Net position: what you hold minus what you owe. Negative means debt exceeds the liquid reserve.
   const balance = data.totalLiquidity.sub(data.debtOutstanding);
+  // Net worth adds what's owned outside the accounts (home, car), when there is any.
+  const hasAssets = (await listAssets()).length > 0;
+  const assetsToday = hasAssets ? (await assetsValuer(data.currency))(await appTodayIso()) : undefined;
+  const netWorth = assetsToday ? balance.add(assetsToday) : undefined;
   const atStart = effectiveMonthOffset === data.minMonthOffset;
   const atEnd = effectiveMonthOffset === MAX_DASHBOARD_MONTH_OFFSET;
 
@@ -200,7 +206,7 @@ export default async function DashboardPage({
       </header>
 
       {/* Key figures, one ruled band */}
-      <section className="grid grid-cols-2 xl:grid-cols-5 border-b border-outline-variant xl:divide-x divide-outline-variant -mt-4 max-xl:[&>*:nth-child(odd):not(:last-child)]:border-r max-xl:[&>*:nth-child(odd)]:border-outline-variant">
+      <section className={`grid grid-cols-2 ${netWorth ? "xl:grid-cols-6" : "xl:grid-cols-5"} border-b border-outline-variant xl:divide-x divide-outline-variant -mt-4 max-xl:[&>*:nth-child(odd):not(:last-child)]:border-r max-xl:[&>*:nth-child(odd)]:border-outline-variant`}>
         <Figure label={dict.dashboard.netMonthlyIncome} value={formatMoney(data.netMonthlyIncome, lang)} />
         <Figure label={dict.dashboard.totalDebtService} value={formatMoney(data.monthlyDebtObligations, lang)} />
         <Figure label={dict.dashboard.debtOutstanding} value={formatMoney(data.debtOutstanding, lang)} />
@@ -210,8 +216,17 @@ export default async function DashboardPage({
           hint={dict.dashboard.balanceHint}
           value={formatMoney(balance, lang)}
           tone={balance.isNegative() ? "negative" : "positive"}
-          className="max-xl:col-span-2 max-xl:border-t max-xl:border-outline-variant max-xl:!pl-0"
+          className={netWorth ? "max-xl:border-t max-xl:border-outline-variant max-xl:!pl-0" : "max-xl:col-span-2 max-xl:border-t max-xl:border-outline-variant max-xl:!pl-0"}
         />
+        {netWorth && assetsToday ? (
+          <Figure
+            label={dict.dashboard.netWorth}
+            hint={dict.dashboard.netWorthHint.replace("{assets}", formatMoney(assetsToday, lang))}
+            value={formatMoney(netWorth, lang)}
+            tone={netWorth.isNegative() ? "negative" : "positive"}
+            className="max-xl:border-t max-xl:border-outline-variant"
+          />
+        ) : null}
       </section>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-x-10 gap-y-10">

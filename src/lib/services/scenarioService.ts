@@ -3,6 +3,8 @@ import { randomUUID } from "node:crypto";
 import { appTodayIso, getDb } from "./db.js";
 import { ensureSeeded } from "./seed.js";
 import { createSqliteScenarioRepository } from "../db/repositories/index.js";
+import { summarizePrepayment, type PrepaymentEffect } from "../../engine/prepayment/prepaymentEffect.js";
+import { assetsValuer, listAssets } from "./assetsService.js";
 import { getLoanSchedule, computeLoanPrepayment, MissingRateDataError, type IndexRateOverride } from "./loanService.js";
 import { IsoDate } from "../../engine/dates/isoDate.js";
 import { Money } from "../../engine/money/money.js";
@@ -318,6 +320,23 @@ export interface ScenarioRunResult {
    * `effortRatePercent`, which the UI switches to live on hover.
    */
   effortRatePercent: string | undefined;
+  /** The scenario with its prepayment events taken out, over the same window — only when
+   * the scenario has prepayments, to show the liquidity they cost. */
+  withoutPrepaymentsProjection?: SimulationProjectionPoint[];
+  /** What each prepayment event does to its loan and to the cash. */
+  prepaymentEffects: ScenarioPrepaymentEffect[];
+  /** Whether any asset counts towards net worth. */
+  hasAssets: boolean;
+}
+
+export interface ScenarioPrepaymentEffect {
+  eventId: string;
+  loanId: string;
+  date: string;
+  strategy: "reduce_payment" | "shorten_term";
+  /** Only the first prepayment per loan is simulated. */
+  applied: boolean;
+  effect?: PrepaymentEffect;
 }
 
 /**
@@ -575,18 +594,82 @@ export async function runScenarioAgainstBase(
     return { fullProjection, impact };
   };
 
+  /** Each prepayment event's effect on its loan, with the scenario's rate changes. */
+  const prepaymentEffectsFor = (rawEvents: SimulationEvent[]): ScenarioPrepaymentEffect[] => {
+    const seen = new Set<string>();
+    const effects: ScenarioPrepaymentEffect[] = [];
+    for (const e of rawEvents) {
+      if (e.payload.type !== "prepayment" || !isValidEvent(e)) continue;
+      const payload = e.payload;
+      const loan = loans.find((l) => l.id === payload.loanId)!;
+      const applied = !seen.has(loan.id);
+      seen.add(loan.id);
+      const base = { eventId: e.id, loanId: loan.id, date: e.date.toString(), strategy: payload.strategy, applied };
+      if (!applied) {
+        effects.push(base);
+        continue;
+      }
+      try {
+        const loanPeriodOffset = loanPeriodOffsetAtHorizonStart(horizonStart, loan);
+        const periodsElapsed = Math.min(
+          Math.max(loanPeriodOffset + simulationPeriodsElapsedBefore(horizonStart, e.date), 0),
+          loan.numberOfPeriods - 1,
+        );
+        const indexRateOverride: IndexRateOverride[] = rawEvents.flatMap((r) =>
+          r.payload.type === "rate_change" && r.payload.loanId === loan.id
+            ? [
+                {
+                  index: r.payload.index,
+                  fromPeriod: loanPeriodOffset + simulationPeriodsElapsedBefore(horizonStart, r.date) + 1,
+                  newAnnualValue: r.payload.newAnnualValue,
+                },
+              ]
+            : [],
+        );
+        const result = computeLoanPrepayment(loan, {
+          periodsElapsed,
+          prepaymentAmount: payload.amount,
+          strategy: payload.strategy,
+          ...(indexRateOverride.length > 0 ? { indexRateOverride } : {}),
+        });
+        effects.push({ ...base, effect: summarizePrepayment(result, periodsElapsed) });
+      } catch (error) {
+        if (!(error instanceof MissingRateDataError)) throw error;
+        effects.push(base);
+      }
+    }
+    return effects;
+  };
+
   const base = runOnce([], baseDebtPayments);
   const normalizedScenarioEvents = scenario ? await Promise.all(scenario.events.map(normalizeEventMoney)) : undefined;
   const scenarioDebtPayments = scenario ? await buildDebtPayments(scenario.events) : baseDebtPayments;
   const scenarioRun = normalizedScenarioEvents ? runOnce(normalizedScenarioEvents, scenarioDebtPayments) : base;
+  // The same scenario without its prepayments: the liquidity they cost, month by month.
+  const prepaymentEffects = scenario ? prepaymentEffectsFor(scenario.events) : [];
+  const eventsWithoutPrepayments = scenario?.events.filter((e) => e.payload.type !== "prepayment");
+  const withoutPrepaymentsRun =
+    scenario && normalizedScenarioEvents && prepaymentEffects.length > 0 && eventsWithoutPrepayments
+      ? runOnce(
+          normalizedScenarioEvents.filter((e) => e.payload.type !== "prepayment"),
+          await buildDebtPayments(eventsWithoutPrepayments),
+        )
+      : undefined;
 
   // Stitch the historical replay (dates before today, identical for base/scenario since
   // scenario events aren't replayed retroactively) onto each forward run, then slice out
   // the requested 12-month window — which may land entirely in the past, straddle today,
   // or be entirely in the future, symmetrically with the existing forward-only behavior.
   const windowStartIndex = historical.projected.length + clampedMonthOffset;
+  // Net worth: liquidity plus the assets' value that month, minus what's owed.
+  const assetsAt = await assetsValuer(currency);
+  const hasAssets = (await listAssets()).length > 0;
   const reindex = (points: SimulationProjectionPoint[]): SimulationProjectionPoint[] =>
-    points.map((p, i) => ({ ...p, month: i + 1, monthInYear: i + 1 }));
+    points.map((p, i) => {
+      const assets = assetsAt(p.date);
+      const netWorth = Money.fromDecimalString(p.totalLiquidity, currency).add(assets).sub(Money.fromDecimalString(p.totalOutstandingDebt, currency));
+      return { ...p, month: i + 1, monthInYear: i + 1, assetsValue: assets.toDecimalString(), netWorth: netWorth.toDecimalString() };
+    });
   const baseProjection = reindex([...historical.projected, ...base.fullProjection].slice(windowStartIndex, windowStartIndex + HORIZON_MONTHS));
   // No scenario selected — reuse the very same array (not just equal content) so the UI's
   // `scenario !== base` reference check still correctly collapses to a single column.
@@ -618,5 +701,14 @@ export async function runScenarioAgainstBase(
     baseImpact: base.impact,
     scenarioImpact: scenarioRun.impact,
     effortRatePercent,
+    ...(withoutPrepaymentsRun
+      ? {
+          withoutPrepaymentsProjection: reindex(
+            [...historical.projected, ...withoutPrepaymentsRun.fullProjection].slice(windowStartIndex, windowStartIndex + HORIZON_MONTHS),
+          ),
+        }
+      : {}),
+    prepaymentEffects,
+    hasAssets,
   };
 }

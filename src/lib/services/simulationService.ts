@@ -24,4 +24,8 @@ export interface SimulationProjectionPoint {
   effortRatePercent?: string;
   /** Per-account balance as of this period, for both the base and selected scenario. */
   accountBalances: { accountId: string; balance: string }[];
+  /** Value of the assets (home, car…) this period, when the run adds net worth. */
+  assetsValue?: string;
+  /** Liquidity + assets − outstanding debt. */
+  netWorth?: string;
 }

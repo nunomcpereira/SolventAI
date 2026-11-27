@@ -46,7 +46,9 @@
     "savingsTrend": "Tendance d'épargne (moy. {amount}/mois)",
     "balanceDriftAll": "Tous les comptes",
     "balanceDriftChooser": "Afficher le graphique pour",
-    "balanceDriftSubtitleAll": "Tous les comptes actifs ensemble — l'écart entre le solde projeté et les soldes réels saisis correspond à vos dépenses non comptabilisées. Déplacer de l'argent entre vos comptes ne le change pas."
+    "balanceDriftSubtitleAll": "Tous les comptes actifs ensemble — l'écart entre le solde projeté et les soldes réels saisis correspond à vos dépenses non comptabilisées. Déplacer de l'argent entre vos comptes ne le change pas.",
+    "netWorth": "Patrimoine net",
+    "netWorthHint": "Liquidités + actifs ({assets}) − dette."
   },
   "accounts": {
     "title": "Revenus et soldes",
@@ -104,7 +106,32 @@
     "transferAmount": "Montant",
     "transferStartDate": "Premier virement",
     "transferDescription": "Description",
-    "transferRoute": "Trajet"
+    "transferRoute": "Trajet",
+    "assetsTitle": "Actifs (patrimoine)",
+    "assetsHelp": "Maison, appartement, voiture : ce que vous possédez hors des comptes. Ils comptent dans le patrimoine net (liquidités + actifs − dette) sur le tableau de bord et dans la simulation.",
+    "assetName": "Nom",
+    "assetKind": "Type",
+    "assetKinds": {
+      "home": "Résidence principale",
+      "property": "Bien immobilier",
+      "vehicle": "Véhicule",
+      "other": "Autre"
+    },
+    "assetValue": "Valeur",
+    "assetValuedAt": "Valeur au",
+    "assetAnnualChange": "Variation annuelle (%)",
+    "assetAnnualChangeHint": "Positif s'il prend de la valeur (maison, ex. 3), négatif s'il en perd (voiture, ex. -15).",
+    "assetAcquiredOn": "Acheté le",
+    "assetValueToday": "Valeur aujourd'hui",
+    "assetsTotal": "Total aujourd'hui",
+    "addAsset": "Ajouter un actif",
+    "noAssets": "Aucun actif pour l'instant.",
+    "assetErrors": {
+      "name": "Indiquez un nom.",
+      "value": "Valeur invalide.",
+      "date": "Date invalide.",
+      "rate": "Variation annuelle invalide (ex. 3 ou -15)."
+    }
   },
   "loans": {
     "title": "Prêts et dépenses",
@@ -273,6 +300,22 @@
     "noEventsYet": "Aucun événement pour l'instant.",
     "scenarioEvents": "Événements du scénario",
     "orphanEvent": "Ignoré : l'élément de cet événement n'existe plus. Modifiez-le ou supprimez-le.",
+    "withoutPrepaymentsLegend": "Liquidité — {name} sans remboursements anticipés",
+    "prepaymentEffectsTitle": "Effet des remboursements anticipés",
+    "peLiquidityGap": "En {date}, vous aurez {amount} de moins sur les comptes que sans rembourser (ligne pointillée du graphique).",
+    "peCashOut": "Sort du compte",
+    "pePayment": "Mensualité",
+    "peInstalmentsFewer": "Mensualités en moins",
+    "peInterestSaved": "Intérêts économisés",
+    "peNetGain": "Gain net (intérêts − pénalité)",
+    "peBreakEven": "Argent récupéré en",
+    "peBreakEvenValue": "{years} ans ({months} mois)",
+    "peNotApplied": "Non simulé : seul le premier remboursement anticipé de chaque prêt est simulé.",
+    "peNoData": "Données de taux manquantes.",
+    "netWorthTitle": "Patrimoine net",
+    "netWorthHelp": "Liquidités sur les comptes + valeur des actifs − dette restante.",
+    "assetsRow": "Actifs (maison, voiture…)",
+    "netWorthRow": "Patrimoine net",
     "liquidityLegend": "Liquidité — {name}",
     "incomeLegend": "Revenus",
     "dtiShortLabel": "DTI",
