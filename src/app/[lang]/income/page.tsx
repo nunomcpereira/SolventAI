@@ -2,7 +2,9 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { SUPPORTED_LANGUAGES, type Language } from "../../../lib/i18n/locales.js";
 import { getDictionary, type Dictionary } from "../../../lib/i18n/getDictionary.js";
-import { getIncomeView, type IncomeView, type StoredPayslip } from "../../../lib/services/payslipService.js";
+import { updateReminders } from "../../../engine/payslips/updateReminders.js";
+import { appTodayIso } from "../../../lib/services/db.js";
+import { getIncomeView, hasPayslipPassword, type IncomeView, type StoredPayslip } from "../../../lib/services/payslipService.js";
 import { listAccounts } from "../../../lib/services/accountsService.js";
 import { formatDate, formatMoney, localeFor } from "../../../lib/format.js";
 import { Money } from "../../../engine/money/money.js";
@@ -15,6 +17,7 @@ import {
   clearCareerStatementAction,
   clearTaxYearsAction,
   excludePayslipAction,
+  setPayslipPasswordAction,
   importCareerStatementAction,
   importTaxYearsAction,
   includePayslipAction,
@@ -53,15 +56,21 @@ export default async function IncomePage({ params, searchParams }: { params: Pro
   const sp = await searchParams;
   const dict = getDictionary(lang);
   const t = dict.income;
-  const [view, accounts] = await Promise.all([getIncomeView(), listAccounts()]);
+  const [view, accounts, hasPassword] = await Promise.all([getIncomeView(), listAccounts(), hasPayslipPassword()]);
   const insights = await getSalaryInsights(view);
   const accountName = new Map(accounts.map((a) => [a.id, a.name]));
+  // Time to import a newer year from the Finanças / Social Security portals.
+  const reminders = updateReminders(await appTodayIso(), view.taxYears.at(-1)?.year, view.declared.at(-1)?.year);
 
   const error = param(sp, "error");
   const notice = param(sp, "salary")
     ? t.salaryApplied
     : param(sp, "scanned")
       ? t.scanned
+      : param(sp, "ignored")
+        ? t.ignoredNotice
+      : param(sp, "password")
+        ? t.passwordSaved
       : param(sp, "excluded")
         ? t.excludedNotice
         : param(sp, "included")
@@ -99,7 +108,7 @@ export default async function IncomePage({ params, searchParams }: { params: Pro
         </div>
       ) : null}
 
-      <FolderCard view={view} t={t} lang={lang} />
+      <FolderCard view={view} t={t} lang={lang} hasPassword={hasPassword} />
 
       {view.history ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-stack-lg">
@@ -112,8 +121,8 @@ export default async function IncomePage({ params, searchParams }: { params: Pro
       ) : null}
       {!view.history && view.folder ? <p className="text-body-md text-on-surface-variant">{t.empty}</p> : null}
       {view.summary.years.length > 0 ? <HistoryCard view={view} t={t} lang={lang} /> : null}
-      <CareerCard view={view} t={t} lang={lang} upload={dict.upload} />
-      <TaxCard view={view} t={t} lang={lang} upload={dict.upload} />
+      <CareerCard view={view} t={t} lang={lang} upload={dict.upload} {...(reminders.socialSecurity ? { dueYear: reminders.socialSecurity } : {})} />
+      <TaxCard view={view} t={t} lang={lang} upload={dict.upload} {...(reminders.tax ? { dueYear: reminders.tax } : {})} />
     </div>
     {insights ? (
       <div className="w-full max-w-4xl 2xl:max-w-none 2xl:sticky 2xl:top-6 2xl:max-h-[calc(100vh-3rem)] 2xl:overflow-y-auto min-w-0">
@@ -124,7 +133,8 @@ export default async function IncomePage({ params, searchParams }: { params: Pro
   );
 }
 
-function FolderCard({ view, t, lang }: { view: IncomeView; t: T; lang: string }) {
+function FolderCard({ view, t, lang, hasPassword }: { view: IncomeView; t: T; lang: string; hasPassword: boolean }) {
+  const locked = view.problems.some((p) => p.detail === "password");
   const review = view.counts.mismatch + view.counts.unreadable;
   const settingsLink = (
     <Link href={`/${lang}/settings#payslips`} className="text-label-md text-primary underline underline-offset-4">
@@ -161,7 +171,7 @@ function FolderCard({ view, t, lang }: { view: IncomeView; t: T; lang: string })
             </summary>
             <ul className="mt-2 flex flex-col gap-1">
               {view.problems.map((p) => (
-                <li key={p.filePath} className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] gap-x-4">
+                <li key={p.filePath} className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-4" data-testid="payslip-problem">
                   <span className="font-mono text-on-surface truncate" title={p.filePath}>{p.filePath}</span>
                   <span className="text-on-surface-variant">
                     {t.statuses[p.status]}
@@ -171,10 +181,40 @@ function FolderCard({ view, t, lang }: { view: IncomeView; t: T; lang: string })
                         ? ` · ${(t.reasons as Record<string, string>)[p.detail] ?? p.detail}`
                         : ""}
                   </span>
+                  {p.fileId ? (
+                    <form action={excludePayslipAction.bind(null, lang)}>
+                      <input type="hidden" name="fileId" value={p.fileId} />
+                      <input type="hidden" name="from" value="folder" />
+                      <button type="submit" className="text-primary underline underline-offset-4">{t.ignore}</button>
+                    </form>
+                  ) : (
+                    <span />
+                  )}
                 </li>
               ))}
             </ul>
           </details>
+        ) : null}
+        {locked || hasPassword ? (
+          <form action={setPayslipPasswordAction.bind(null, lang)} className="flex flex-wrap items-end gap-2 text-label-sm" data-testid="payslip-password">
+            <label className="flex flex-col gap-1 eyebrow">
+              {t.passwordLabel}
+              <input
+                type="password"
+                name="password"
+                autoComplete="off"
+                placeholder={hasPassword ? "••••••" : ""}
+                className="border border-outline-variant rounded-lg px-2 py-1.5 text-body-sm bg-surface-container-lowest focus:outline-none focus:border-primary"
+              />
+            </label>
+            <button type="submit" className={BUTTON_SECONDARY}>{t.passwordSave}</button>
+            {hasPassword ? (
+              <button type="submit" name="remove" value="1" className="text-status-danger underline underline-offset-4">
+                {t.passwordRemove}
+              </button>
+            ) : null}
+            <p className="basis-full text-on-surface-variant">{hasPassword ? t.passwordSet : t.passwordHint}</p>
+          </form>
         ) : null}
         {view.excluded.length > 0 ? (
           <details className="text-label-sm">
@@ -398,7 +438,18 @@ function HistoryCard({ view, t, lang }: { view: IncomeView; t: T; lang: string }
   );
 }
 
-function CareerCard({ view, t, lang, upload }: { view: IncomeView; t: T; lang: string; upload: Dictionary["upload"] }) {
+function Reminder({ text }: { text: string }) {
+  return (
+    <p className="flex items-start gap-2 text-label-md text-on-surface border border-status-warning/50 bg-status-warning/10 rounded-sm px-3 py-2" data-testid="update-reminder">
+      <span className="material-symbols-outlined text-status-warning" style={{ fontSize: "18px" }} aria-hidden="true">
+        update
+      </span>
+      {text}
+    </p>
+  );
+}
+
+function CareerCard({ view, t, lang, upload, dueYear }: { view: IncomeView; t: T; lang: string; upload: Dictionary["upload"]; dueYear?: number }) {
   const first = view.declared[0];
   const last = view.declared.at(-1);
   return (
@@ -407,6 +458,7 @@ function CareerCard({ view, t, lang, upload }: { view: IncomeView; t: T; lang: s
         <h2 id="career-title" className="text-headline-sm text-on-surface">{t.careerTitle}</h2>
         <p className="text-label-md text-on-surface-variant mt-1">{t.careerHint}</p>
       </div>
+      {dueYear ? <Reminder text={t.careerDue.replace("{year}", String(dueYear))} /> : null}
       {first && last ? (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <p className="text-label-md text-on-surface">
@@ -438,7 +490,7 @@ function CareerCard({ view, t, lang, upload }: { view: IncomeView; t: T; lang: s
   );
 }
 
-function TaxCard({ view, t, lang, upload }: { view: IncomeView; t: T; lang: string; upload: Dictionary["upload"] }) {
+function TaxCard({ view, t, lang, upload, dueYear }: { view: IncomeView; t: T; lang: string; upload: Dictionary["upload"]; dueYear?: number }) {
   const first = view.taxYears[0];
   const last = view.taxYears.at(-1);
   return (
@@ -447,6 +499,7 @@ function TaxCard({ view, t, lang, upload }: { view: IncomeView; t: T; lang: stri
         <h2 id="tax-title" className="text-headline-sm text-on-surface">{t.taxTitle}</h2>
         <p className="text-label-md text-on-surface-variant mt-1">{t.taxHint}</p>
       </div>
+      {dueYear ? <Reminder text={t.taxDue.replace("{year}", String(dueYear))} /> : null}
       {first && last ? (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <p className="text-label-md text-on-surface">

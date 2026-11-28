@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { IsoDate } from "../dates/isoDate.js";
 import { Money } from "../money/money.js";
 import { Decimal } from "../money/decimal.js";
-import { orderEvents, type SimulationEvent } from "./events.js";
+import { expandRepeatingEvents, orderEvents, type SimulationEvent } from "./events.js";
 
 const d = (s: string) => IsoDate.fromString(s);
 const m = (s: string) => Money.fromDecimalString(s, "EUR");
@@ -61,5 +61,24 @@ describe("orderEvents", () => {
     const original = [...events];
     orderEvents(events);
     expect(events).toEqual(original);
+  });
+});
+
+describe("expandRepeatingEvents", () => {
+  it("turns a yearly prepayment into one event per year until its end date", () => {
+    const yearly: SimulationEvent = {
+      id: "p",
+      date: d("2027-04-27"),
+      payload: { type: "prepayment", loanId: "l", sourceAccountId: "a", amount: m("8500.00"), strategy: "shorten_term", repeatYearlyUntil: d("2030-04-27") },
+    };
+    const out = expandRepeatingEvents([yearly, event("x", "2027-01-01", "one_time_expense")]);
+    expect(out.map((e) => `${e.id} ${e.date.toString()}`)).toEqual([
+      "p 2027-04-27",
+      "p@2028-04-27 2028-04-27",
+      "p@2029-04-27 2029-04-27",
+      "p@2030-04-27 2030-04-27",
+      "x 2027-01-01",
+    ]);
+    expect(out.every((e) => e.payload.type !== "prepayment" || e.payload.repeatYearlyUntil === undefined)).toBe(true);
   });
 });

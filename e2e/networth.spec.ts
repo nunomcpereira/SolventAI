@@ -40,6 +40,9 @@ test.describe("Net worth and prepayment effects", () => {
     await page.getByRole("link", { name: new RegExp(scenarioName) }).click();
     await page.getByLabel("Event type").selectOption("prepayment");
     await page.locator('input[name="amount"]').fill("5000");
+    const date = await page.locator('input[name="date"]').inputValue();
+    const until = `${Number(date.slice(0, 4)) + 2}${date.slice(4)}`;
+    await page.getByLabel("Repeat every year until").fill(until);
     await page.getByRole("button", { name: "Add event" }).click();
     await expect(page.getByRole("link", { name: `${scenarioName} (1 events)` })).toBeVisible();
 
@@ -47,9 +50,25 @@ test.describe("Net worth and prepayment effects", () => {
     await expect(effects).toBeVisible();
     await expect(effects.getByText("Interest saved")).toBeVisible();
     await expect(effects.getByText("Leaves the account")).toBeVisible();
+    // Three yearly prepayments, each on what the previous left, plus a total.
+    await expect(effects.locator("tbody tr")).toHaveCount(3);
+    await expect(effects.getByText("Total", { exact: true })).toBeVisible();
+    await expect(page.getByText(/\(every year until /)).toBeVisible();
     await expect(page.getByText(`Liquidity — ${scenarioName} without prepayments`)).toBeVisible();
 
     await page.locator("li", { hasText: scenarioName }).getByRole("button", { name: "Delete" }).click();
     await expect(page.locator("li", { hasText: scenarioName })).toHaveCount(0);
   });
+});
+
+test("the emergency fund months can be changed and turned off", async ({ page }) => {
+  await page.goto("/en/simulation");
+  const picker = page.getByLabel("Emergency fund");
+  await expect(picker).toHaveValue("6");
+  await picker.selectOption("0");
+  await expect(page.getByLabel("Emergency fund")).toHaveValue("0");
+  await page.reload();
+  await expect(page.getByLabel("Emergency fund")).toHaveValue("0");
+  await page.getByLabel("Emergency fund").selectOption("6");
+  await expect(page.getByLabel("Emergency fund")).toHaveValue("6");
 });

@@ -49,6 +49,7 @@ import {
   type SalaryEstimate,
 } from "../../engine/payslips/incomeHistory.js";
 import { Money } from "../../engine/money/money.js";
+import { getPayslipPdfPassword, setPayslipPdfPassword } from "./preferencesService.js";
 import { type Income } from "../../domain/income/income.js";
 
 /**
@@ -226,11 +227,11 @@ function periodFromPath(filePath: string): string | undefined {
   return m && Number(m[2]) >= 1 && Number(m[2]) <= 12 ? `${m[1]}-${m[2]}` : undefined;
 }
 
-async function readPayslip(root: string, filePath: string, size: number, mtimeMs: number, scannedAt: string): Promise<PayslipRecord> {
+async function readPayslip(root: string, filePath: string, size: number, mtimeMs: number, scannedAt: string, password?: string): Promise<PayslipRecord> {
   const bytes = new Uint8Array(await readFile(join(root, filePath)));
   const base = { filePath, fileSize: size, fileMtimeMs: mtimeMs, contentHash: createHash("sha256").update(bytes).digest("hex"), scannedAt };
   try {
-    const parsed = parsePayslip(await extractPdfRows(bytes));
+    const parsed = parsePayslip(await extractPdfRows(bytes, password));
     const figures = figuresOf(parsed);
     const period = figures.period ?? periodFromPath(filePath);
     return { ...base, status: parsed.check.ok ? "ok" : "mismatch", figures: { ...figures, ...(period ? { period } : {}) } };
@@ -263,6 +264,7 @@ async function doScan(): Promise<void> {
     return;
   }
   const scannedAt = (await appNow()).toISOString();
+  const password = await getPayslipPdfPassword();
   const previous = new Map(repo.list().map((r) => [r.filePath, r]));
   const records: PayslipRecord[] = [];
   let changed = previous.size !== files.length;
@@ -275,13 +277,15 @@ async function doScan(): Promise<void> {
       continue;
     }
     const old = previous.get(filePath);
-    if (old && old.status !== "duplicate" && old.fileSize === info.size && old.fileMtimeMs === Math.trunc(info.mtimeMs)) {
+    // A locked file is read again once there's a password to try.
+    const retryLocked = old?.error === "password" && password !== undefined;
+    if (old && !retryLocked && old.status !== "duplicate" && old.fileSize === info.size && old.fileMtimeMs === Math.trunc(info.mtimeMs)) {
       records.push(old);
       continue;
     }
     changed = true;
     try {
-      records.push(await readPayslip(folder.path, filePath, info.size, Math.trunc(info.mtimeMs), scannedAt));
+      records.push(await readPayslip(folder.path, filePath, info.size, Math.trunc(info.mtimeMs), scannedAt, password));
     } catch {
       records.push({ filePath, fileSize: info.size, fileMtimeMs: Math.trunc(info.mtimeMs), contentHash: "", status: "unreadable", error: "read_error", scannedAt });
     }
@@ -354,6 +358,8 @@ export interface PayslipProblem {
   status: Exclude<PayslipStatus, "ok">;
   /** UnreadableReason for "unreadable", the original file for "duplicate". */
   detail?: string;
+  /** Content hash, to ignore the file (leave it out like an excluded payslip). */
+  fileId?: string;
 }
 
 /** A payslip the user left out of the history; its file stays in the folder. */
@@ -417,9 +423,14 @@ export async function getIncomeView(): Promise<IncomeView> {
     if (r.status === "ok") {
       const stored = toStored(r);
       if (stored) usable.push(stored);
-      else problems.push({ filePath: r.filePath, status: "unreadable", detail: "no_period" });
+      else problems.push({ filePath: r.filePath, status: "unreadable", detail: "no_period", ...(r.contentHash ? { fileId: r.contentHash } : {}) });
     } else {
-      problems.push({ filePath: r.filePath, status: r.status, ...(r.error ? { detail: r.error } : {}) });
+      problems.push({
+        filePath: r.filePath,
+        status: r.status,
+        ...(r.error ? { detail: r.error } : {}),
+        ...(r.contentHash && r.status !== "duplicate" ? { fileId: r.contentHash } : {}),
+      });
     }
   }
   usable.sort((a, b) => a.period.localeCompare(b.period) || a.filePath.localeCompare(b.filePath));
@@ -712,4 +723,16 @@ export async function applySalaryEstimate(incomeId?: string): Promise<void> {
     });
   }
   emitChange(SCOPE);
+}
+
+/** Saves (or, when empty, removes) the password for locked payslip PDFs and reads them again. */
+export async function setPayslipPassword(password: string): Promise<void> {
+  await setPayslipPdfPassword(password);
+  await scanPayslips();
+  emitChange(SCOPE);
+}
+
+/** Whether a password for locked payslips is saved (the password itself is never shown). */
+export async function hasPayslipPassword(): Promise<boolean> {
+  return (await getPayslipPdfPassword()) !== undefined;
 }

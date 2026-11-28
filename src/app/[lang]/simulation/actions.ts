@@ -3,13 +3,17 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createScenario, deleteScenario, addEvent, updateEvent, deleteEvent } from "../../../lib/services/scenarioService.js";
+import { setEmergencyFundMonths } from "../../../lib/services/preferencesService.js";
 
 function eventInputFromForm(formData: FormData): Record<string, string> {
   const input: Record<string, string> = {};
-  for (const key of ["accountId", "amount", "currency", "incomeId", "expenseId", "newAmount", "loanId", "sourceAccountId", "strategy", "index", "newAnnualValuePercent", "endDate"]) {
+  for (const key of ["accountId", "amount", "currency", "incomeId", "expenseId", "newAmount", "loanId", "sourceAccountId", "strategy", "index", "newAnnualValuePercent", "endDate", "repeatUntil"]) {
     const value = formData.get(key);
     if (typeof value === "string") input[key] = value;
   }
+  // Checkboxes: other incomes the income change also stops.
+  const alsoStop = formData.getAll("alsoStopIncomeIds").filter((v): v is string => typeof v === "string" && v.length > 0);
+  if (alsoStop.length > 0) input["alsoStopIncomeIds"] = alsoStop.join(",");
   return input;
 }
 
@@ -54,5 +58,12 @@ export async function deleteEventAction(lang: string, formData: FormData): Promi
   const eventId = String(formData.get("eventId") ?? "");
   if (!scenarioId || !eventId) return;
   await deleteEvent(scenarioId, eventId);
+  revalidatePath(`/${lang}/simulation`);
+}
+
+export async function setEmergencyFundAction(lang: string, formData: FormData): Promise<void> {
+  const months = Number(formData.get("months"));
+  if (!Number.isInteger(months)) return;
+  await setEmergencyFundMonths(months);
   revalidatePath(`/${lang}/simulation`);
 }

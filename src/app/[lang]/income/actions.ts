@@ -14,6 +14,7 @@ import {
   TaxYearsError,
   clearPayslipFolder,
   excludePayslip,
+  setPayslipPassword,
   includePayslip,
   PayslipFolderError,
   scanPayslips,
@@ -77,7 +78,16 @@ export async function applySalaryAction(lang: string, formData: FormData): Promi
 export async function excludePayslipAction(lang: string, formData: FormData): Promise<void> {
   await excludePayslip(String(formData.get("fileId") ?? ""));
   revalidateIncome(lang);
+  // Ignoring a file from the folder's problem list stays on the folder card.
+  if (formData.get("from") === "folder") redirect(`/${lang}/income?ignored=1#folder-title`);
   redirect(`/${lang}/income?excluded=1#history-title`);
+}
+
+/** Saves the password for locked payslip PDFs (empty removes it) and reads the folder again. */
+export async function setPayslipPasswordAction(lang: string, formData: FormData): Promise<void> {
+  await setPayslipPassword(formData.get("remove") ? "" : String(formData.get("password") ?? ""));
+  revalidateIncome(lang);
+  redirect(`/${lang}/income?password=1#folder-title`);
 }
 
 export async function includePayslipAction(lang: string, formData: FormData): Promise<void> {

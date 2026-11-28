@@ -10,7 +10,7 @@ function validRaw() {
       {
         id: "e1",
         date: "2026-06-01",
-        payload: { type: "income_change", incomeId: "inc-1", newAmount: { minorUnits: "300000", currency: "EUR" } },
+        payload: { type: "income_change", incomeId: "inc-1", newAmount: { minorUnits: "300000", currency: "EUR" }, alsoStopIncomeIds: ["inc-2"] },
       },
       {
         id: "e2",
@@ -21,6 +21,7 @@ function validRaw() {
           sourceAccountId: "acc-1",
           amount: { minorUnits: "500000", currency: "EUR" },
           strategy: "shorten_term",
+          repeatYearlyUntil: "2030-07-01",
         },
       },
     ],

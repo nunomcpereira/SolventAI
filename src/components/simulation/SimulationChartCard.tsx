@@ -108,6 +108,7 @@ export function SimulationChartCard({
   liquidityLegend,
   withoutPrepayments,
   withoutPrepaymentsLabel,
+  emergencyFund,
   assetsLabel,
   netWorthLabel,
   events,
@@ -154,6 +155,7 @@ export function SimulationChartCard({
   liquidityLegend?: string;
   withoutPrepayments?: SimulationProjectionPoint[];
   withoutPrepaymentsLabel?: string;
+  emergencyFund?: { amount: number; label: string };
   /** Row labels for the assets' value and net worth — rows shown only when given. */
   assetsLabel?: string;
   netWorthLabel?: string;
@@ -323,6 +325,7 @@ export function SimulationChartCard({
             effortRatePercentLabel={effortRatePercentLabel}
             {...(liquidityLegend ? { liquidityLegend } : {})}
             {...(withoutPrepayments && withoutPrepaymentsLabel ? { withoutPrepayments, withoutPrepaymentsLabel } : {})}
+            {...(emergencyFund ? { emergencyFund } : {})}
             events={events}
             {...(actual ? { actual } : {})}
             {...(actualLabel ? { actualLabel } : {})}

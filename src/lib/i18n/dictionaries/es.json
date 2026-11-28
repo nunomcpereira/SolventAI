@@ -310,7 +310,7 @@
     "peNetGain": "Ganancia neta (intereses − penalización)",
     "peBreakEven": "Recuperas el dinero en",
     "peBreakEvenValue": "{years} años ({months} meses)",
-    "peNotApplied": "No simulada: solo la primera amortización de cada préstamo entra en la simulación.",
+    "peNotApplied": "Sin efecto: el préstamo ya estaba pagado en esa fecha.",
     "peNoData": "Faltan datos de tipo para calcular.",
     "netWorthTitle": "Patrimonio neto",
     "netWorthHelp": "Liquidez en las cuentas + valor de los activos − deuda pendiente.",
@@ -334,7 +334,20 @@
     "loanComponentsLabel": "Componentes de préstamos",
     "outstandingLabel": "pendiente",
     "summaryTitle": "Resumen",
-    "eventEffectTitle": "Efecto en este mes"
+    "eventEffectTitle": "Efecto en este mes",
+    "repeatUntil": "Repetir cada año hasta",
+    "repeatUntilHint": "Opcional. P. ej. para amortizar la paga extra anual: mismo importe, mismo día cada año.",
+    "yearlyUntil": "cada año hasta {date}",
+    "peTotal": "Total",
+    "alsoStop": "Detener también",
+    "alsoStopHint": "Estos ingresos pasan a 0 en las mismas fechas (p. ej. la paga extra, en el desempleo).",
+    "alsoStopped": "también detiene: {items}",
+    "emergencyFund": "Fondo de emergencia",
+    "emergencyFundOff": "desactivado",
+    "emergencyFundMonths": "{n} meses",
+    "emergencyFundLine": "Fondo de emergencia ({n} meses): {amount}",
+    "alertBelowFund": "La liquidez queda por debajo del fondo de emergencia ({amount}) de {from} a {to}; mínimo {lowest} en {lowestDate}.",
+    "alertNegativeAccount": "La cuenta {account} queda en negativo desde {from}; mínimo {lowest} en {lowestDate}."
   },
   "settings": {
     "title": "Ajustes",
@@ -953,6 +966,16 @@
     "taxPaymentRow": "Pago de IRS esperado: ≈ {amount} en {month} (como en {year})",
     "taxSettlementNote": "Igual a la liquidación de la última declaración (del hogar, si es conjunta). Cambia cada año: revísala tras declarar.",
     "taxAdd": "Añadir {amount} al año en {month}",
-    "extrasApplied": "Plan actualizado."
+    "extrasApplied": "Plan actualizado.",
+    "ignore": "Ignorar",
+    "ignoredNotice": "Archivo ignorado. Está en \"Quitadas del historial\", donde puedes restaurarlo.",
+    "passwordLabel": "Contraseña de las nóminas protegidas",
+    "passwordSave": "Guardar y leer",
+    "passwordRemove": "Quitar",
+    "passwordHint": "Algunas nóminas vienen protegidas (a menudo con el NIF). La contraseña se queda solo en la base de datos local de este equipo.",
+    "passwordSet": "Contraseña guardada (solo en este equipo). Escribe otra para cambiarla.",
+    "passwordSaved": "Contraseña guardada; la carpeta se ha leído de nuevo.",
+    "taxDue": "La liquidación del IRS de {year} ya debería estar en el portal de Finanças. Expórtala e impórtala aquí.",
+    "careerDue": "La Seguridad Social ya debería tener {year} completo. Descarga un extracto nuevo y sustitúyelo aquí."
   }
 }

@@ -191,6 +191,9 @@ export function runSimulation(input: SimulationInput): SimulationPeriodSnapshot[
           break; // recorded via appliedEvents only; loan-schedule reaction is the caller's responsibility.
         case "income_change":
           incomeOverrides.set(payload.incomeId, { amount: payload.newAmount, endDate: payload.endDate });
+          for (const id of payload.alsoStopIncomeIds ?? []) {
+            incomeOverrides.set(id, { amount: Money.zero(payload.newAmount.currency), endDate: payload.endDate });
+          }
           break;
         case "expense_change":
           expenseOverrides.set(payload.expenseId, { amount: payload.newAmount, endDate: payload.endDate });

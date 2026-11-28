@@ -310,7 +310,7 @@
     "peNetGain": "Net gain (interest − penalty)",
     "peBreakEven": "Cash back after",
     "peBreakEvenValue": "{years} years ({months} months)",
-    "peNotApplied": "Not simulated: only the first prepayment per loan is simulated.",
+    "peNotApplied": "No effect: the loan was already paid off by then.",
     "peNoData": "Missing rate data to calculate.",
     "netWorthTitle": "Net worth",
     "netWorthHelp": "Cash in the accounts + value of the assets − debt still owed.",
@@ -334,7 +334,20 @@
     "loanComponentsLabel": "Loan components",
     "outstandingLabel": "outstanding",
     "summaryTitle": "Summary",
-    "eventEffectTitle": "Effect on this month"
+    "eventEffectTitle": "Effect on this month",
+    "repeatUntil": "Repeat every year until",
+    "repeatUntilHint": "Optional. E.g. to put the yearly bonus into the loan: same amount, same day each year.",
+    "yearlyUntil": "every year until {date}",
+    "peTotal": "Total",
+    "alsoStop": "Also stop",
+    "alsoStopHint": "These incomes drop to 0 over the same dates (e.g. the bonus, when unemployed).",
+    "alsoStopped": "also stops: {items}",
+    "emergencyFund": "Emergency fund",
+    "emergencyFundOff": "off",
+    "emergencyFundMonths": "{n} months",
+    "emergencyFundLine": "Emergency fund ({n} months): {amount}",
+    "alertBelowFund": "Liquidity drops below the emergency fund ({amount}) from {from} to {to}; lowest {lowest} in {lowestDate}.",
+    "alertNegativeAccount": "The {account} account goes negative from {from}; lowest {lowest} in {lowestDate}."
   },
   "settings": {
     "title": "Settings",
@@ -953,6 +966,16 @@
     "taxPaymentRow": "Expected IRS payment: ≈ {amount} in {month} (as for {year})",
     "taxSettlementNote": "Same as the latest return's settlement (the household's, if joint). It changes from year to year: review it after filing.",
     "taxAdd": "Add {amount} a year in {month}",
-    "extrasApplied": "Plan updated."
+    "extrasApplied": "Plan updated.",
+    "ignore": "Ignore",
+    "ignoredNotice": "File ignored. It's under \"Left out of history\", where you can restore it.",
+    "passwordLabel": "Password for locked payslips",
+    "passwordSave": "Save and read",
+    "passwordRemove": "Remove",
+    "passwordHint": "Some payslips come locked (often with your tax number). The password stays only in this computer's local database.",
+    "passwordSet": "Password saved (only on this computer). Type another to change it.",
+    "passwordSaved": "Password saved; the folder was read again.",
+    "taxDue": "The {year} IRS assessment should already be on the tax portal. Export it and import it here to update.",
+    "careerDue": "Social Security should already have {year} complete. Download a new statement and replace it here."
   }
 }

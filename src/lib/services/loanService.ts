@@ -2,6 +2,7 @@ import "server-only";
 import { type Loan } from "../../domain/loans/loan.js";
 import { generateAmortizationSchedule, type AmortizationEntry } from "../../engine/amortization/amortization.js";
 import { applyPrepayment, type PrepaymentStrategy, type PrepaymentResult } from "../../engine/prepayment/prepayment.js";
+import { applyPrepayments, type PlannedPrepayment, type PrepaymentsResult } from "../../engine/prepayment/prepayments.js";
 import { Decimal } from "../../engine/money/decimal.js";
 import { type Money } from "../../engine/money/money.js";
 import { type IsoDate } from "../../engine/dates/isoDate.js";
@@ -106,4 +107,10 @@ export function computeLoanPrepayment(
     strategy: params.strategy,
     penaltyRule: loan.prepaymentPenalty,
   });
+}
+
+/** Several prepayments on `loan`, each on what the previous ones left (see applyPrepayments). */
+export function computeLoanPrepayments(loan: Loan, prepayments: readonly PlannedPrepayment[], indexRateOverride?: IndexRateOverrides): PrepaymentsResult {
+  const clamped = prepayments.map((p) => ({ ...p, periodsElapsed: Math.min(Math.max(p.periodsElapsed, 0), loan.numberOfPeriods - 1) }));
+  return applyPrepayments(buildLoanScheduleInput(loan, indexRateOverride), clamped, loan.prepaymentPenalty);
 }

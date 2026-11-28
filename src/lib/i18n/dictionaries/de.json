@@ -310,7 +310,7 @@
     "peNetGain": "Nettogewinn (Zinsen − Gebühr)",
     "peBreakEven": "Geld zurück nach",
     "peBreakEvenValue": "{years} Jahren ({months} Monaten)",
-    "peNotApplied": "Nicht simuliert: Nur die erste Sondertilgung je Kredit wird simuliert.",
+    "peNotApplied": "Keine Wirkung: Der Kredit war zu diesem Zeitpunkt bereits getilgt.",
     "peNoData": "Zinsdaten fehlen.",
     "netWorthTitle": "Nettovermögen",
     "netWorthHelp": "Guthaben auf den Konten + Wert der Vermögenswerte − Restschuld.",
@@ -334,7 +334,20 @@
     "loanComponentsLabel": "Kreditkomponenten",
     "outstandingLabel": "ausstehend",
     "summaryTitle": "Zusammenfassung",
-    "eventEffectTitle": "Auswirkung in diesem Monat"
+    "eventEffectTitle": "Auswirkung in diesem Monat",
+    "repeatUntil": "Jährlich wiederholen bis",
+    "repeatUntilHint": "Optional. Z. B. um den Jahresbonus einzuzahlen: gleicher Betrag, gleicher Tag jedes Jahr.",
+    "yearlyUntil": "jährlich bis {date}",
+    "peTotal": "Summe",
+    "alsoStop": "Ebenfalls stoppen",
+    "alsoStopHint": "Diese Einkommen fallen im selben Zeitraum auf 0 (z. B. der Bonus bei Arbeitslosigkeit).",
+    "alsoStopped": "stoppt auch: {items}",
+    "emergencyFund": "Notgroschen",
+    "emergencyFundOff": "aus",
+    "emergencyFundMonths": "{n} Monate",
+    "emergencyFundLine": "Notgroschen ({n} Monate): {amount}",
+    "alertBelowFund": "Die Liquidität fällt von {from} bis {to} unter den Notgroschen ({amount}); Tiefstwert {lowest} im {lowestDate}.",
+    "alertNegativeAccount": "Das Konto {account} wird ab {from} negativ; Tiefstwert {lowest} im {lowestDate}."
   },
   "settings": {
     "title": "Einstellungen",
@@ -953,6 +966,16 @@
     "taxPaymentRow": "Erwartete IRS-Nachzahlung: ≈ {amount} im {month} (wie für {year})",
     "taxSettlementNote": "Wie der Ausgleich der letzten Erklärung (des Haushalts bei gemeinsamer Veranlagung). Ändert sich jährlich: nach der Abgabe prüfen.",
     "taxAdd": "{amount} pro Jahr im {month} hinzufügen",
-    "extrasApplied": "Plan aktualisiert."
+    "extrasApplied": "Plan aktualisiert.",
+    "ignore": "Ignorieren",
+    "ignoredNotice": "Datei ignoriert. Sie steht unter „Aus dem Verlauf entfernt“ und kann dort wiederhergestellt werden.",
+    "passwordLabel": "Passwort für geschützte Gehaltsabrechnungen",
+    "passwordSave": "Speichern und lesen",
+    "passwordRemove": "Entfernen",
+    "passwordHint": "Manche Abrechnungen sind geschützt (oft mit der Steuernummer). Das Passwort bleibt nur in der lokalen Datenbank dieses Computers.",
+    "passwordSet": "Passwort gespeichert (nur auf diesem Computer). Gib ein anderes ein, um es zu ändern.",
+    "passwordSaved": "Passwort gespeichert; der Ordner wurde neu gelesen.",
+    "taxDue": "Der IRS-Bescheid {year} sollte schon im Finanzportal sein. Exportiere ihn und importiere ihn hier.",
+    "careerDue": "Die Sozialversicherung sollte {year} bereits vollständig haben. Lade einen neuen Auszug herunter und ersetze ihn hier."
   }
 }

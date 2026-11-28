@@ -58,6 +58,10 @@ interface EventEntryFormLabels {
   reducePayment: string;
   shortenTerm: string;
   prepaymentAmount: string;
+  repeatUntil: string;
+  repeatUntilHint: string;
+  alsoStop: string;
+  alsoStopHint: string;
   newRatePercent: string;
   newRatePercentHint: string;
   addEvent: string;
@@ -72,11 +76,13 @@ export interface EventEntryFormInitial {
   accountId?: string;
   amount?: string;
   incomeId?: string;
+  alsoStopIncomeIds?: string[];
   expenseId?: string;
   newAmount?: string;
   endDate?: string;
   loanId?: string;
   strategy?: string;
+  repeatUntil?: string;
   newAnnualValuePercent?: string;
 }
 
@@ -218,6 +224,27 @@ export function EventEntryForm({
             />
             <span className="text-label-sm text-on-surface-variant font-normal max-w-[220px]">{labels.newAmountHint}</span>
           </label>
+          {incomes.length > 1 ? (
+            <fieldset className="flex flex-col gap-1 text-label-md text-on-surface basis-full">
+              <legend className="mb-1">{labels.alsoStop}</legend>
+              <div className="flex flex-wrap gap-x-4 gap-y-1">
+                {incomes
+                  .filter((income) => income.id !== incomeId)
+                  .map((income) => (
+                    <label key={income.id} className="flex items-center gap-2 text-body-md font-normal">
+                      <input
+                        type="checkbox"
+                        name="alsoStopIncomeIds"
+                        value={income.id}
+                        defaultChecked={initial?.alsoStopIncomeIds?.includes(income.id) ?? false}
+                      />
+                      {income.category} — {income.amount} {income.currency}
+                    </label>
+                  ))}
+              </div>
+              <span className="text-label-sm text-on-surface-variant font-normal">{labels.alsoStopHint}</span>
+            </fieldset>
+          ) : null}
         </>
       ) : null}
 
@@ -291,6 +318,16 @@ export function EventEntryForm({
               <option value="reduce_payment">{labels.reducePayment}</option>
               <option value="shorten_term">{labels.shortenTerm}</option>
             </select>
+          </label>
+          <label className="flex flex-col gap-1 text-label-md text-on-surface">
+            {labels.repeatUntil}
+            <input
+              type="date"
+              name="repeatUntil"
+              defaultValue={initial?.repeatUntil ?? ""}
+              className="border border-outline-variant rounded-lg px-3 py-3 text-body-md bg-surface-container-low focus:outline-none focus:border-primary"
+            />
+            <span className="text-label-sm text-on-surface-variant font-normal max-w-[220px]">{labels.repeatUntilHint}</span>
           </label>
         </>
       ) : null}

@@ -5,11 +5,16 @@ import { ensureSeeded } from "./seed.js";
 import { createSqliteScenarioRepository } from "../db/repositories/index.js";
 import { summarizePrepayment, type PrepaymentEffect } from "../../engine/prepayment/prepaymentEffect.js";
 import { assetsValuer, listAssets } from "./assetsService.js";
-import { getLoanSchedule, computeLoanPrepayment, MissingRateDataError, type IndexRateOverride } from "./loanService.js";
+import { type PrepaymentsResult } from "../../engine/prepayment/prepayments.js";
+import { type Loan } from "../../domain/loans/loan.js";
+import { computeLoanPrepayments, MissingRateDataError, type IndexRateOverride } from "./loanService.js";
 import { IsoDate } from "../../engine/dates/isoDate.js";
 import { Money } from "../../engine/money/money.js";
 import { Decimal } from "../../engine/money/decimal.js";
 import { runSimulation, type SimulationDebtPayment } from "../../engine/simulation/simulate.js";
+import { expandRepeatingEvents } from "../../engine/simulation/events.js";
+import { findLiquidityAlerts, type LiquidityAlerts } from "../../engine/metrics/liquidityAlerts.js";
+import { getEmergencyFundMonths } from "./preferencesService.js";
 import { type Scenario, type SimulationEvent, parseScenario } from "../../domain/scenarios/scenario.js";
 import { totalLiquidity, availableLiquidity, minimumLiquidity, type PeriodLiquiditySnapshot } from "../../engine/metrics/liquidity.js";
 import { computeEffortRate } from "../../engine/metrics/effortRate.js";
@@ -27,6 +32,8 @@ import {
 import { computeHistoricalProjection } from "./historyReplayService.js";
 
 const HORIZON_MONTHS = 12;
+/** How far ahead (months) the warnings look at most. */
+const MAX_ALERT_MONTHS = 240;
 /** Timeline navigation caps at 100 years out (offsets 0..1188 months) from HORIZON_START. */
 export const MAX_TIMELINE_MONTH_OFFSET = 99 * HORIZON_MONTHS;
 
@@ -101,6 +108,11 @@ function optionalEndDate(raw: string | undefined): { endDate: IsoDate } | Record
   return trimmed.length > 0 ? { endDate: IsoDate.fromString(trimmed) } : {};
 }
 
+function alsoStop(raw: string | undefined, mainIncomeId: string | undefined): { alsoStopIncomeIds: string[] } | Record<string, never> {
+  const ids = [...new Set((raw ?? "").split(",").map((id) => id.trim()))].filter((id) => id.length > 0 && id !== mainIncomeId);
+  return ids.length > 0 ? { alsoStopIncomeIds: ids } : {};
+}
+
 /** Builds a `SimulationEvent`'s payload from raw string form input, shared by both the
  * add and update event flows so the two stay in sync. */
 export function buildEventPayload(eventType: string, input: Record<string, string>): SimulationEvent["payload"] {
@@ -115,6 +127,7 @@ export function buildEventPayload(eventType: string, input: Record<string, strin
         incomeId: input.incomeId ?? "",
         newAmount: Money.fromDecimalString(input.newAmount ?? "0", input.currency ?? "EUR"),
         ...optionalEndDate(input.endDate),
+        ...alsoStop(input.alsoStopIncomeIds, input.incomeId),
       };
     case "expense_change":
       return {
@@ -130,6 +143,7 @@ export function buildEventPayload(eventType: string, input: Record<string, strin
         sourceAccountId: input.sourceAccountId ?? "",
         amount: Money.fromDecimalString(input.amount ?? "0", input.currency ?? "EUR"),
         strategy: input.strategy === "shorten_term" ? "shorten_term" : "reduce_payment",
+        ...(input.repeatUntil?.trim() ? { repeatYearlyUntil: IsoDate.fromString(input.repeatUntil.trim()) } : {}),
       };
     case "rate_change":
       return {
@@ -148,6 +162,9 @@ function buildEvent(id: string, eventType: string, date: string, input: Record<s
   const payload = buildEventPayload(eventType, input);
   if ((payload.type === "income_change" || payload.type === "expense_change") && payload.endDate?.isBefore(eventDate)) {
     throw new Error("End date must not be before the event date");
+  }
+  if (payload.type === "prepayment" && payload.repeatYearlyUntil?.isBefore(eventDate)) {
+    throw new Error("Repeat-until date must not be before the event date");
   }
   return { id, date: eventDate, payload };
 }
@@ -327,6 +344,10 @@ export interface ScenarioRunResult {
   prepaymentEffects: ScenarioPrepaymentEffect[];
   /** Whether any asset counts towards net worth. */
   hasAssets: boolean;
+  /** Emergency fund: months of today's outgoings (expenses + instalments), and that amount. */
+  emergencyFund?: { months: number; amount: string };
+  /** Warnings over the forward run of the active (scenario, or base) projection. */
+  alerts: LiquidityAlerts;
 }
 
 export interface ScenarioPrepaymentEffect {
@@ -334,7 +355,7 @@ export interface ScenarioPrepaymentEffect {
   loanId: string;
   date: string;
   strategy: "reduce_payment" | "shorten_term";
-  /** Only the first prepayment per loan is simulated. */
+  /** False when the loan was already paid off by then. */
   applied: boolean;
   effect?: PrepaymentEffect;
 }
@@ -355,16 +376,57 @@ export async function runScenarioAgainstBase(
   scenario: Scenario | undefined,
   monthOffset = 0,
 ): Promise<ScenarioRunResult> {
+  // A prepayment repeating yearly becomes one event per year from here on.
+  if (scenario) scenario = { ...scenario, events: expandRepeatingEvents(scenario.events) };
   const historical = await computeHistoricalProjection();
   const horizonStart = IsoDate.fromString(await horizonStartToday());
   const minMonthOffset = historical.projected.length > 0 ? -historical.projected.length : 0;
   const clampedMonthOffset = Math.min(Math.max(Math.trunc(monthOffset), minMonthOffset), MAX_TIMELINE_MONTH_OFFSET);
-  const totalMonths = Math.max(clampedMonthOffset, 0) + HORIZON_MONTHS;
+  const windowEndMonths = Math.max(clampedMonthOffset, 0) + HORIZON_MONTHS;
+  // The forward run also covers the scenario's events (and a year after the last one) so
+  // the warnings below see their whole effect, not just the window shown.
+  const lastEventMonths = Math.max(
+    0,
+    ...(scenario?.events ?? []).map((e) => {
+      const end = e.payload.type === "income_change" || e.payload.type === "expense_change" ? (e.payload.endDate ?? e.date) : e.date;
+      return simulationPeriodsElapsedBefore(horizonStart, end) + 12;
+    }),
+  );
+  const totalMonths = Math.max(windowEndMonths, Math.min(Math.max(lastEventMonths, 24), MAX_ALERT_MONTHS));
 
   const { loans, incomes, expenses, transfers, currency, activeAccounts, activeAccountIds } = await loadSimulationInputs();
   const loanIds = new Set(loans.map((l) => l.id));
   const incomeIds = new Set(incomes.map((i) => i.id));
   const expenseIds = new Set(expenses.map((e) => e.id));
+
+  /**
+   * A loan's schedule under `rawEvents`: every rate change on it (each from its own date
+   * until the next) and every prepayment on it, in date order, each working on what the
+   * previous left. Cached per events list, since the debt payments, the prepayments' cash
+   * and their effects all need it.
+   */
+  const planCache = new WeakMap<readonly SimulationEvent[], Map<string, PrepaymentsResult>>();
+  const loanPlan = (loan: Loan, rawEvents: readonly SimulationEvent[]): PrepaymentsResult => {
+    let byLoan = planCache.get(rawEvents);
+    if (!byLoan) planCache.set(rawEvents, (byLoan = new Map()));
+    const cached = byLoan.get(loan.id);
+    if (cached) return cached;
+    const loanPeriodOffset = loanPeriodOffsetAtHorizonStart(horizonStart, loan);
+    const periodOf = (date: IsoDate) => loanPeriodOffset + simulationPeriodsElapsedBefore(horizonStart, date);
+    const indexRateOverride: IndexRateOverride[] = rawEvents.flatMap((e) =>
+      e.payload.type === "rate_change" && e.payload.loanId === loan.id
+        ? [{ index: e.payload.index, fromPeriod: periodOf(e.date) + 1, newAnnualValue: e.payload.newAnnualValue }]
+        : [],
+    );
+    const prepayments = rawEvents.flatMap((e) =>
+      e.payload.type === "prepayment" && e.payload.loanId === loan.id && activeAccountIds.has(e.payload.sourceAccountId)
+        ? [{ id: e.id, periodsElapsed: periodOf(e.date), amount: e.payload.amount, strategy: e.payload.strategy }]
+        : [],
+    );
+    const plan = computeLoanPrepayments(loan, prepayments, indexRateOverride.length > 0 ? indexRateOverride : undefined);
+    byLoan.set(loan.id, plan);
+    return plan;
+  };
 
   /**
    * Builds each loan's debt-service schedule for this run, re-indexed onto the
@@ -373,10 +435,8 @@ export async function runScenarioAgainstBase(
    * shifted by however many of its own periods had already elapsed by then). If
    * `rawEvents` (the scenario's own un-normalized events — see normalizeEventMoney)
    * contains a "prepayment" targeting a loan, that loan's remaining schedule is
-   * recomputed via computeLoanPrepayment (smaller payments or a shorter term, per the
-   * event's strategy) instead of using its original, unmodified schedule. Only the
-   * first prepayment event per loan (by array order) is applied — layering multiple
-   * prepayments on the same loan isn't supported yet.
+   * recomputed (smaller payments or a shorter term, per each event's strategy), every
+   * prepayment in date order on top of the previous ones — see loanPlan.
    */
   const buildDebtPayments = async (
     rawEvents: SimulationEvent[],
@@ -392,31 +452,7 @@ export async function runScenarioAgainstBase(
       if (!activeAccountIds.has(loan.sourceAccountId)) continue;
       try {
         const loanPeriodOffset = loanPeriodOffsetAtHorizonStart(horizonStart, loan);
-        const prepaymentEvent = rawEvents.find(
-          (e) => e.payload.type === "prepayment" && e.payload.loanId === loan.id,
-        );
-        // Every rate change on this loan, in date order: each applies from its own period
-        // until the next one (e.g. Euribor up in 2027, back down in 2029).
-        const indexRateOverride: IndexRateOverride[] = rawEvents.flatMap((e) =>
-          e.payload.type === "rate_change" && e.payload.loanId === loan.id
-            ? [
-                {
-                  index: e.payload.index,
-                  fromPeriod: loanPeriodOffset + simulationPeriodsElapsedBefore(horizonStart, e.date) + 1,
-                  newAnnualValue: e.payload.newAnnualValue,
-                },
-              ]
-            : [],
-        );
-        const fullLoanSchedule =
-          prepaymentEvent && prepaymentEvent.payload.type === "prepayment"
-            ? computeLoanPrepayment(loan, {
-                periodsElapsed: loanPeriodOffset + simulationPeriodsElapsedBefore(horizonStart, prepaymentEvent.date),
-                prepaymentAmount: prepaymentEvent.payload.amount,
-                strategy: prepaymentEvent.payload.strategy,
-                ...(indexRateOverride.length > 0 ? { indexRateOverride } : {}),
-              }).newSchedule
-            : getLoanSchedule(loan, undefined, indexRateOverride);
+        const fullLoanSchedule = loanPlan(loan, rawEvents).schedule;
         const schedule = alignLoanScheduleToSimulation(fullLoanSchedule, loanPeriodOffset, totalMonths);
         const outstandingByPeriodForLoan = new Map<number, Money>();
         for (const entry of schedule) {
@@ -445,7 +481,7 @@ export async function runScenarioAgainstBase(
   const transferItems = await buildSimulationTransferItems(transfers, activeAccountIds, currency);
   const baseAccounts = await buildSimulationAccounts(activeAccounts, currency);
 
-  async function normalizeEventMoney(event: SimulationEvent): Promise<SimulationEvent> {
+  async function normalizeEventMoney(event: SimulationEvent, allEvents: readonly SimulationEvent[]): Promise<SimulationEvent> {
     const payload = event.payload;
     switch (payload.type) {
       case "balance_override":
@@ -485,12 +521,13 @@ export async function runScenarioAgainstBase(
         if (!loan) {
           return { ...event, payload: { ...payload, amount: await convertMoneyToCurrency(payload.amount, currency) } };
         }
-        const { totalCashOutflow } = computeLoanPrepayment(loan, {
-          periodsElapsed: loanPeriodOffsetAtHorizonStart(horizonStart, loan) + simulationPeriodsElapsedBefore(horizonStart, event.date),
-          prepaymentAmount: payload.amount,
-          strategy: payload.strategy,
-        });
-        return { ...event, payload: { ...payload, amount: await convertMoneyToCurrency(totalCashOutflow, currency) } };
+        let cash = Money.zero(payload.amount.currency);
+        try {
+          cash = loanPlan(loan, allEvents).applied.find((a) => a.id === event.id)?.result.totalCashOutflow ?? cash;
+        } catch (error) {
+          if (!(error instanceof MissingRateDataError)) throw error;
+        }
+        return { ...event, payload: { ...payload, amount: await convertMoneyToCurrency(cash, currency) } };
       }
       case "one_time_expense":
         return {
@@ -580,7 +617,7 @@ export async function runScenarioAgainstBase(
     }));
     // Impact figures always reflect the forward run's own 12-month window (today onward)
     // regardless of which past/future window is being displayed on the chart.
-    const windowLiquiditySnapshots = liquiditySnapshots.slice(totalMonths - HORIZON_MONTHS, totalMonths);
+    const windowLiquiditySnapshots = liquiditySnapshots.slice(windowEndMonths - HORIZON_MONTHS, windowEndMonths);
     const firstEverSnapshot: PeriodLiquiditySnapshot = {
       period: snapshots[0]!.period,
       date: snapshots[0]!.date,
@@ -596,53 +633,25 @@ export async function runScenarioAgainstBase(
 
   /** Each prepayment event's effect on its loan, with the scenario's rate changes. */
   const prepaymentEffectsFor = (rawEvents: SimulationEvent[]): ScenarioPrepaymentEffect[] => {
-    const seen = new Set<string>();
     const effects: ScenarioPrepaymentEffect[] = [];
     for (const e of rawEvents) {
       if (e.payload.type !== "prepayment" || !isValidEvent(e)) continue;
       const payload = e.payload;
       const loan = loans.find((l) => l.id === payload.loanId)!;
-      const applied = !seen.has(loan.id);
-      seen.add(loan.id);
-      const base = { eventId: e.id, loanId: loan.id, date: e.date.toString(), strategy: payload.strategy, applied };
-      if (!applied) {
-        effects.push(base);
-        continue;
-      }
+      const base = { eventId: e.id, loanId: loan.id, date: e.date.toString(), strategy: payload.strategy };
       try {
-        const loanPeriodOffset = loanPeriodOffsetAtHorizonStart(horizonStart, loan);
-        const periodsElapsed = Math.min(
-          Math.max(loanPeriodOffset + simulationPeriodsElapsedBefore(horizonStart, e.date), 0),
-          loan.numberOfPeriods - 1,
-        );
-        const indexRateOverride: IndexRateOverride[] = rawEvents.flatMap((r) =>
-          r.payload.type === "rate_change" && r.payload.loanId === loan.id
-            ? [
-                {
-                  index: r.payload.index,
-                  fromPeriod: loanPeriodOffset + simulationPeriodsElapsedBefore(horizonStart, r.date) + 1,
-                  newAnnualValue: r.payload.newAnnualValue,
-                },
-              ]
-            : [],
-        );
-        const result = computeLoanPrepayment(loan, {
-          periodsElapsed,
-          prepaymentAmount: payload.amount,
-          strategy: payload.strategy,
-          ...(indexRateOverride.length > 0 ? { indexRateOverride } : {}),
-        });
-        effects.push({ ...base, effect: summarizePrepayment(result, periodsElapsed) });
+        const applied = loanPlan(loan, rawEvents).applied.find((a) => a.id === e.id);
+        effects.push(applied ? { ...base, applied: true, effect: summarizePrepayment(applied.result, applied.localPeriodsElapsed) } : { ...base, applied: false });
       } catch (error) {
         if (!(error instanceof MissingRateDataError)) throw error;
-        effects.push(base);
+        effects.push({ ...base, applied: true });
       }
     }
-    return effects;
+    return effects.sort((a, b) => a.date.localeCompare(b.date));
   };
 
   const base = runOnce([], baseDebtPayments);
-  const normalizedScenarioEvents = scenario ? await Promise.all(scenario.events.map(normalizeEventMoney)) : undefined;
+  const normalizedScenarioEvents = scenario ? await Promise.all(scenario.events.map((e) => normalizeEventMoney(e, scenario.events))) : undefined;
   const scenarioDebtPayments = scenario ? await buildDebtPayments(scenario.events) : baseDebtPayments;
   const scenarioRun = normalizedScenarioEvents ? runOnce(normalizedScenarioEvents, scenarioDebtPayments) : base;
   // The same scenario without its prepayments: the liquidity they cost, month by month.
@@ -661,6 +670,27 @@ export async function runScenarioAgainstBase(
   // the requested 12-month window — which may land entirely in the past, straddle today,
   // or be entirely in the future, symmetrically with the existing forward-only behavior.
   const windowStartIndex = historical.projected.length + clampedMonthOffset;
+  // Emergency fund from today's outgoings (the base run's next 12 months, averaged), and
+  // warnings over the whole forward run of what's shown (the scenario, or the base).
+  const fundMonths = await getEmergencyFundMonths();
+  const nextYear = base.fullProjection.slice(0, HORIZON_MONTHS);
+  const monthlyOutgoings =
+    nextYear.length > 0
+      ? nextYear.reduce((sum, p) => sum + Number(p.totalExpenses) + Number(p.totalDebtService), 0) / nextYear.length
+      : 0;
+  const emergencyFund =
+    fundMonths > 0 && monthlyOutgoings > 0
+      ? { months: fundMonths, amount: Money.fromDecimalString((monthlyOutgoings * fundMonths).toFixed(2), currency) }
+      : undefined;
+  const alerts = findLiquidityAlerts(
+    scenarioRun.fullProjection.map((p) => ({
+      date: p.date,
+      totalLiquidity: Number(p.totalLiquidity),
+      accounts: p.accountBalances.map((a) => ({ accountId: a.accountId, balance: Number(a.balance) })),
+    })),
+    emergencyFund ? Number(emergencyFund.amount.toDecimalString()) : undefined,
+  );
+
   // Net worth: liquidity plus the assets' value that month, minus what's owed.
   const assetsAt = await assetsValuer(currency);
   const hasAssets = (await listAssets()).length > 0;
@@ -710,5 +740,7 @@ export async function runScenarioAgainstBase(
       : {}),
     prepaymentEffects,
     hasAssets,
+    ...(emergencyFund ? { emergencyFund: { months: emergencyFund.months, amount: emergencyFund.amount.toDecimalString() } } : {}),
+    alerts,
   };
 }

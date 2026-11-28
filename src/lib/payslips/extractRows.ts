@@ -15,9 +15,10 @@ export class PdfPasswordError extends Error {
   }
 }
 
-export async function extractPdfRows(data: Uint8Array): Promise<PdfRows> {
+/** `password` opens a protected PDF (e.g. payslips locked with the employee's tax number). */
+export async function extractPdfRows(data: Uint8Array, password?: string): Promise<PdfRows> {
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
-  const task = pdfjs.getDocument({ data, useWorkerFetch: false, useSystemFonts: true, verbosity: 0 });
+  const task = pdfjs.getDocument({ data, useWorkerFetch: false, useSystemFonts: true, verbosity: 0, ...(password ? { password } : {}) });
   let doc;
   try {
     doc = await task.promise;

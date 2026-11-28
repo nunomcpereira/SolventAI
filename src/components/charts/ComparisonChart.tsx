@@ -75,6 +75,7 @@ export function ComparisonChart({
   liquidityLegend,
   withoutPrepayments,
   withoutPrepaymentsLabel,
+  emergencyFund,
   events,
   actual,
   actualLabel,
@@ -100,6 +101,8 @@ export function ComparisonChart({
   /** The scenario's liquidity without its prepayments, drawn dashed beside the scenario's. */
   withoutPrepayments?: SimulationProjectionPoint[];
   withoutPrepaymentsLabel?: string;
+  /** The emergency fund, drawn as a horizontal line on the liquidity axis. */
+  emergencyFund?: { amount: number; label: string };
   events?: ChartEventMarker[];
   /** Sparse real-balance checkpoints, overlaid on the same liquidity axis wherever their
    * date matches a plotted month — see historyReplayService.computeHistoricalProjection. */
@@ -218,6 +221,17 @@ export function ComparisonChart({
         ))}
         <Line yAxisId="liquidity" type="monotone" dataKey="base" name={liquidityName(baseLabel)} stroke={CHART.muted} strokeWidth={2} dot={false} />
         <Line yAxisId="liquidity" type="monotone" dataKey="scenario" name={liquidityName(scenarioLabel)} stroke={CHART.accent} strokeWidth={3} dot={false} />
+        {emergencyFund ? (
+          <ReferenceLine
+            yAxisId="liquidity"
+            y={emergencyFund.amount}
+            stroke={CHART.warning}
+            strokeDasharray="2 4"
+            strokeWidth={1.5}
+            ifOverflow="extendDomain"
+            label={{ value: emergencyFund.label, position: "insideBottomLeft", fill: CHART.warning, fontSize: 11 }}
+          />
+        ) : null}
         {withoutPrepayments && withoutPrepaymentsLabel ? (
           <Line
             yAxisId="liquidity"

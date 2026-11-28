@@ -310,7 +310,7 @@
     "peNetGain": "Ganho líquido (juros − penalização)",
     "peBreakEven": "Recuperas o dinheiro em",
     "peBreakEvenValue": "{years} anos ({months} meses)",
-    "peNotApplied": "Não simulada: só a primeira amortização de cada empréstimo entra na simulação.",
+    "peNotApplied": "Sem efeito: o empréstimo já estava pago nessa data.",
     "peNoData": "Faltam dados de taxa para calcular.",
     "netWorthTitle": "Património líquido",
     "netWorthHelp": "Liquidez nas contas + valor dos ativos − dívida por pagar.",
@@ -334,7 +334,20 @@
     "loanComponentsLabel": "Componentes de empréstimos",
     "outstandingLabel": "em dívida",
     "summaryTitle": "Resumo",
-    "eventEffectTitle": "Efeito neste mês"
+    "eventEffectTitle": "Efeito neste mês",
+    "repeatUntil": "Repetir todos os anos até",
+    "repeatUntilHint": "Opcional. P.ex. para amortizar o prémio anual: o mesmo valor no mesmo dia de cada ano.",
+    "yearlyUntil": "todos os anos até {date}",
+    "peTotal": "Total",
+    "alsoStop": "Parar também",
+    "alsoStopHint": "Estes rendimentos passam a 0 € nas mesmas datas (p.ex. o prémio, no desemprego).",
+    "alsoStopped": "para também: {items}",
+    "emergencyFund": "Fundo de emergência",
+    "emergencyFundOff": "desligado",
+    "emergencyFundMonths": "{n} meses",
+    "emergencyFundLine": "Fundo de emergência ({n} meses): {amount}",
+    "alertBelowFund": "A liquidez fica abaixo do fundo de emergência ({amount}) de {from} a {to}; o mínimo é {lowest} em {lowestDate}.",
+    "alertNegativeAccount": "A conta {account} fica negativa a partir de {from}; o mínimo é {lowest} em {lowestDate}."
   },
   "settings": {
     "title": "Definições",
@@ -953,6 +966,16 @@
     "taxPaymentRow": "IRS a pagar esperado: ≈ {amount} em {month} (como em {year})",
     "taxSettlementNote": "Igual ao acerto da última declaração (do agregado, se conjunta). Muda de ano para ano: revê-o depois de entregares o IRS.",
     "taxAdd": "Adicionar {amount} por ano em {month}",
-    "extrasApplied": "Plano atualizado."
+    "extrasApplied": "Plano atualizado.",
+    "ignore": "Ignorar",
+    "ignoredNotice": "Ficheiro ignorado. Está em \"Retirados do histórico\", onde o podes repor.",
+    "passwordLabel": "Palavra-passe dos recibos protegidos",
+    "passwordSave": "Guardar e ler",
+    "passwordRemove": "Remover",
+    "passwordHint": "Alguns recibos vêm protegidos (muitas vezes com o NIF). A palavra-passe fica só na base de dados local deste computador.",
+    "passwordSet": "Palavra-passe guardada (só neste computador). Escreve outra para a trocar.",
+    "passwordSaved": "Palavra-passe guardada; a pasta foi lida de novo.",
+    "taxDue": "A liquidação do IRS de {year} já deve estar no Portal das Finanças. Exporta-a e importa aqui para atualizar.",
+    "careerDue": "A Segurança Social já deve ter {year} completo. Descarrega um extrato novo e substitui aqui."
   }
 }

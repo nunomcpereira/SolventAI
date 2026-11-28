@@ -136,6 +136,28 @@ describe("runSimulation — events", () => {
     expect(balanceOf(snapshots[3]!, "checking").toDecimalString()).toBe("11000.00"); // + 3000 (reverted)
   });
 
+  it("income_change also stops other incomes over the same dates", () => {
+    const events: SimulationEvent[] = [
+      {
+        id: "e1",
+        date: d("2026-02-01"),
+        payload: { type: "income_change", incomeId: "salary", newAmount: m("1000.00"), endDate: d("2026-02-28"), alsoStopIncomeIds: ["bonus"] },
+      },
+    ];
+    const snapshots = runSimulation(
+      baseInput({
+        incomeItems: [
+          { id: "salary", accountId: "checking", amount: m("3000.00"), frequency: "monthly", startDate: d("2026-01-01") },
+          { id: "bonus", accountId: "checking", amount: m("500.00"), frequency: "monthly", startDate: d("2026-01-01") },
+        ],
+        events,
+      }),
+    );
+    expect(balanceOf(snapshots[0]!, "checking").toDecimalString()).toBe("8500.00"); // 5000 + 3000 + 500
+    expect(balanceOf(snapshots[1]!, "checking").toDecimalString()).toBe("9500.00"); // + 1000, bonus stopped
+    expect(balanceOf(snapshots[2]!, "checking").toDecimalString()).toBe("13000.00"); // both back
+  });
+
   it("prepayment reduces the source account by the event amount", () => {
     const events: SimulationEvent[] = [
       { id: "e1", date: d("2026-02-01"), payload: { type: "prepayment", loanId: "loan-1", sourceAccountId: "savings", amount: m("5000.00"), strategy: "reduce_payment" } },

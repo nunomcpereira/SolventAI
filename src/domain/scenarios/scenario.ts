@@ -20,7 +20,13 @@ const strategySchema = z.enum(["reduce_payment", "shorten_term"]);
 const serializedPayloadSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("balance_override"), accountId: z.string(), newBalance: moneySchema }),
   z.object({ type: z.literal("rate_change"), loanId: z.string(), index: z.string(), newAnnualValue: decimalSchema }),
-  z.object({ type: z.literal("income_change"), incomeId: z.string(), newAmount: moneySchema, endDate: isoDateSchema.optional() }),
+  z.object({
+    type: z.literal("income_change"),
+    incomeId: z.string(),
+    newAmount: moneySchema,
+    endDate: isoDateSchema.optional(),
+    alsoStopIncomeIds: z.array(z.string()).optional(),
+  }),
   z.object({ type: z.literal("expense_change"), expenseId: z.string(), newAmount: moneySchema, endDate: isoDateSchema.optional() }),
   z.object({ type: z.literal("one_time_income"), accountId: z.string(), amount: moneySchema, description: z.string().optional() }),
   z.object({
@@ -30,7 +36,14 @@ const serializedPayloadSchema = z.discriminatedUnion("type", [
     amount: moneySchema,
     creditedAmount: moneySchema,
   }),
-  z.object({ type: z.literal("prepayment"), loanId: z.string(), sourceAccountId: z.string(), amount: moneySchema, strategy: strategySchema }),
+  z.object({
+    type: z.literal("prepayment"),
+    loanId: z.string(),
+    sourceAccountId: z.string(),
+    amount: moneySchema,
+    strategy: strategySchema,
+    repeatYearlyUntil: isoDateSchema.optional(),
+  }),
   z.object({ type: z.literal("one_time_expense"), accountId: z.string(), amount: moneySchema, description: z.string().optional() }),
 ]);
 export type SerializedEventPayload = z.infer<typeof serializedPayloadSchema>;
@@ -63,6 +76,7 @@ function payloadFromSerialized(raw: SerializedEventPayload): SimulationEventPayl
         incomeId: raw.incomeId,
         newAmount: moneyFromSerialized(raw.newAmount),
         ...(raw.endDate !== undefined ? { endDate: isoDateFromSerialized(raw.endDate) } : {}),
+        ...(raw.alsoStopIncomeIds?.length ? { alsoStopIncomeIds: [...raw.alsoStopIncomeIds] } : {}),
       };
     case "expense_change":
       return {
@@ -93,6 +107,7 @@ function payloadFromSerialized(raw: SerializedEventPayload): SimulationEventPayl
         sourceAccountId: raw.sourceAccountId,
         amount: moneyFromSerialized(raw.amount),
         strategy: raw.strategy,
+        ...(raw.repeatYearlyUntil !== undefined ? { repeatYearlyUntil: isoDateFromSerialized(raw.repeatYearlyUntil) } : {}),
       };
     case "one_time_expense":
       return {
@@ -120,6 +135,7 @@ function payloadToSerialized(payload: SimulationEventPayload): SerializedEventPa
         incomeId: payload.incomeId,
         newAmount: moneyToSerialized(payload.newAmount),
         ...(payload.endDate !== undefined ? { endDate: isoDateToSerialized(payload.endDate) } : {}),
+        ...(payload.alsoStopIncomeIds?.length ? { alsoStopIncomeIds: [...payload.alsoStopIncomeIds] } : {}),
       };
     case "expense_change":
       return {
@@ -150,6 +166,7 @@ function payloadToSerialized(payload: SimulationEventPayload): SerializedEventPa
         sourceAccountId: payload.sourceAccountId,
         amount: moneyToSerialized(payload.amount),
         strategy: payload.strategy,
+        ...(payload.repeatYearlyUntil !== undefined ? { repeatYearlyUntil: isoDateToSerialized(payload.repeatYearlyUntil) } : {}),
       };
     case "one_time_expense":
       return {

@@ -310,7 +310,7 @@
     "peNetGain": "Gain net (intérêts − pénalité)",
     "peBreakEven": "Argent récupéré en",
     "peBreakEvenValue": "{years} ans ({months} mois)",
-    "peNotApplied": "Non simulé : seul le premier remboursement anticipé de chaque prêt est simulé.",
+    "peNotApplied": "Sans effet : le prêt était déjà remboursé à cette date.",
     "peNoData": "Données de taux manquantes.",
     "netWorthTitle": "Patrimoine net",
     "netWorthHelp": "Liquidités sur les comptes + valeur des actifs − dette restante.",
@@ -334,7 +334,20 @@
     "loanComponentsLabel": "Composantes des prêts",
     "outstandingLabel": "restant dû",
     "summaryTitle": "Résumé",
-    "eventEffectTitle": "Effet ce mois-ci"
+    "eventEffectTitle": "Effet ce mois-ci",
+    "repeatUntil": "Répéter chaque année jusqu'au",
+    "repeatUntilHint": "Facultatif. Ex. pour verser la prime annuelle : même montant, même jour chaque année.",
+    "yearlyUntil": "chaque année jusqu'au {date}",
+    "peTotal": "Total",
+    "alsoStop": "Arrêter aussi",
+    "alsoStopHint": "Ces revenus passent à 0 aux mêmes dates (ex. la prime, en cas de chômage).",
+    "alsoStopped": "arrête aussi : {items}",
+    "emergencyFund": "Fonds d'urgence",
+    "emergencyFundOff": "désactivé",
+    "emergencyFundMonths": "{n} mois",
+    "emergencyFundLine": "Fonds d'urgence ({n} mois) : {amount}",
+    "alertBelowFund": "Les liquidités passent sous le fonds d'urgence ({amount}) de {from} à {to} ; minimum {lowest} en {lowestDate}.",
+    "alertNegativeAccount": "Le compte {account} devient négatif à partir de {from} ; minimum {lowest} en {lowestDate}."
   },
   "settings": {
     "title": "Paramètres",
@@ -953,6 +966,16 @@
     "taxPaymentRow": "Paiement d'IRS attendu : ≈ {amount} en {month} (comme pour {year})",
     "taxSettlementNote": "Égal à la régularisation de la dernière déclaration (du foyer, si commune). Elle change chaque année : revois-la après la déclaration.",
     "taxAdd": "Ajouter {amount} par an en {month}",
-    "extrasApplied": "Plan mis à jour."
+    "extrasApplied": "Plan mis à jour.",
+    "ignore": "Ignorer",
+    "ignoredNotice": "Fichier ignoré. Il est dans « Retirés de l'historique », où vous pouvez le rétablir.",
+    "passwordLabel": "Mot de passe des bulletins protégés",
+    "passwordSave": "Enregistrer et lire",
+    "passwordRemove": "Supprimer",
+    "passwordHint": "Certains bulletins sont protégés (souvent par le numéro fiscal). Le mot de passe reste uniquement dans la base locale de cet ordinateur.",
+    "passwordSet": "Mot de passe enregistré (uniquement sur cet ordinateur). Saisissez-en un autre pour le changer.",
+    "passwordSaved": "Mot de passe enregistré ; le dossier a été relu.",
+    "taxDue": "L'avis d'IRS {year} devrait déjà être sur le portail des Finanças. Exportez-le et importez-le ici.",
+    "careerDue": "La Sécurité sociale devrait déjà avoir {year} complet. Téléchargez un nouveau relevé et remplacez-le ici."
   }
 }

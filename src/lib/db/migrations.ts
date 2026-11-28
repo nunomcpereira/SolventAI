@@ -372,4 +372,14 @@ export const MIGRATIONS: Migration[] = [
       );
     `,
   },
+  {
+    // Small per-tenant preferences (e.g. how many months of outgoings the emergency fund is).
+    id: "0022_preferences",
+    sql: `
+      CREATE TABLE preferences (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      );
+    `,
+  },
 ];

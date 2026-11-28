@@ -11,13 +11,14 @@ import { getSettings } from "../../../lib/services/settingsService.js";
 import { formatMoney, formatDate, formatMonthYear } from "../../../lib/format.js";
 import { SimulationChartCard, type ChartNavigation } from "../../../components/simulation/SimulationChartCard.js";
 import { EventEntryForm, type EventEntryFormInitial } from "../../../components/simulation/EventEntryForm.js";
+import { EmergencyFundPicker } from "../../../components/simulation/EmergencyFundPicker.js";
 import { NetWorthChart } from "../../../components/simulation/NetWorthChart.js";
 import { EditEventModal } from "../../../components/simulation/EditEventModal.js";
 import { type ChartEventMarker } from "../../../components/charts/ComparisonChart.js";
 import { Money } from "../../../engine/money/money.js";
 import { Decimal } from "../../../engine/money/decimal.js";
 import { type SimulationEvent } from "../../../domain/scenarios/scenario.js";
-import { createScenarioAction, deleteScenarioAction, addEventAction, updateEventAction, deleteEventAction } from "./actions.js";
+import { createScenarioAction, deleteScenarioAction, addEventAction, updateEventAction, deleteEventAction, setEmergencyFundAction } from "./actions.js";
 import { LiveRefresh } from "../../../components/ui/LiveRefresh.js";
 
 function isSupportedLanguage(value: string): value is Language {
@@ -38,6 +39,8 @@ interface EventDescriptionContext {
     prepayment: string;
     rateChange: string;
     until: string;
+    yearlyUntil: string;
+    alsoStopped: string;
   };
 }
 
@@ -58,11 +61,16 @@ function describeEvent(event: SimulationEvent, ctx: EventDescriptionContext): st
     }
     case "income_change": {
       const income = ctx.incomes.find((i) => i.id === payload.incomeId);
-      return `${ctx.labels.incomeChange}: ${formatMoney(payload.newAmount, ctx.lang)} — ${income?.category ?? payload.incomeId}${untilSuffix(payload.endDate, ctx)}`;
+      const stopped = (payload.alsoStopIncomeIds ?? []).map((id) => ctx.incomes.find((i) => i.id === id)?.category ?? id);
+      const stoppedSuffix = stopped.length > 0 ? ` · ${ctx.labels.alsoStopped.replace("{items}", stopped.join(", "))}` : "";
+      return `${ctx.labels.incomeChange}: ${formatMoney(payload.newAmount, ctx.lang)} — ${income?.category ?? payload.incomeId}${untilSuffix(payload.endDate, ctx)}${stoppedSuffix}`;
     }
     case "prepayment": {
       const loan = ctx.loans.find((l) => l.id === payload.loanId);
-      return `${ctx.labels.prepayment}: ${formatMoney(payload.amount, ctx.lang)} — ${loan?.name ?? payload.loanId}`;
+      const yearly = payload.repeatYearlyUntil
+        ? ` (${ctx.labels.yearlyUntil.replace("{date}", formatDate(payload.repeatYearlyUntil.toString(), ctx.lang))})`
+        : "";
+      return `${ctx.labels.prepayment}: ${formatMoney(payload.amount, ctx.lang)} — ${loan?.name ?? payload.loanId}${yearly}`;
     }
     case "rate_change": {
       const loan = ctx.loans.find((l) => l.id === payload.loanId);
@@ -124,6 +132,7 @@ function eventFormInitial(event: SimulationEvent): EventEntryFormInitial {
         incomeId: payload.incomeId,
         newAmount: payload.newAmount.toDecimalString(),
         ...(payload.endDate ? { endDate: payload.endDate.toString() } : {}),
+        ...(payload.alsoStopIncomeIds ? { alsoStopIncomeIds: payload.alsoStopIncomeIds } : {}),
       };
     case "expense_change":
       return {
@@ -140,6 +149,7 @@ function eventFormInitial(event: SimulationEvent): EventEntryFormInitial {
         loanId: payload.loanId,
         amount: payload.amount.toDecimalString(),
         strategy: payload.strategy,
+        ...(payload.repeatYearlyUntil ? { repeatUntil: payload.repeatYearlyUntil.toString() } : {}),
       };
     case "rate_change":
       return {
@@ -275,6 +285,8 @@ export default async function SimulationPage({
       prepayment: dict.simulation.prepayment,
       rateChange: dict.simulation.rateChange,
       until: dict.simulation.until,
+      yearlyUntil: dict.simulation.yearlyUntil,
+      alsoStopped: dict.simulation.alsoStopped,
     },
   };
   const eventMarkers: ChartEventMarker[] = selected
@@ -308,6 +320,48 @@ export default async function SimulationPage({
           amount: Money.fromDecimalString(lastWithout.totalLiquidity, result.currency).sub(Money.fromDecimalString(lastWith.totalLiquidity, result.currency)),
           date: lastWith.date,
         }
+      : undefined;
+
+  // Warnings over the whole forward run (not just the window shown).
+  const money = (n: number) => formatMoney(Money.fromDecimalString(n.toFixed(2), result.currency), lang);
+  const alertLines: string[] = [
+    ...(result.alerts.belowFund && result.emergencyFund
+      ? [
+          dict.simulation.alertBelowFund
+            .replace("{from}", formatMonthYear(result.alerts.belowFund.from, lang))
+            .replace("{to}", formatMonthYear(result.alerts.belowFund.to, lang))
+            .replace("{amount}", money(Number(result.emergencyFund.amount)))
+            .replace("{lowest}", money(result.alerts.belowFund.lowest))
+            .replace("{lowestDate}", formatMonthYear(result.alerts.belowFund.lowestDate, lang)),
+        ]
+      : []),
+    ...result.alerts.negativeAccounts.map((a) =>
+      dict.simulation.alertNegativeAccount
+        .replace("{account}", accountOptions.find((o) => o.id === a.accountId)?.name ?? a.accountId)
+        .replace("{from}", formatMonthYear(a.from, lang))
+        .replace("{lowest}", money(a.lowest))
+        .replace("{lowestDate}", formatMonthYear(a.lowestDate, lang)),
+    ),
+  ];
+
+  // Totals over every prepayment that had an effect.
+  const appliedEffects = result.prepaymentEffects.flatMap((pe) => (pe.applied && pe.effect ? [pe.effect] : []));
+  const prepaymentTotals =
+    appliedEffects.length > 0
+      ? appliedEffects.reduce(
+          (t, e) => ({
+            cashOut: t.cashOut.add(e.cashOut),
+            interestSaved: t.interestSaved.add(e.interestSaved),
+            netGain: t.netGain.add(e.netGain),
+            monthsSaved: t.monthsSaved + e.monthsSaved,
+          }),
+          {
+            cashOut: Money.zero(result.currency),
+            interestSaved: Money.zero(result.currency),
+            netGain: Money.zero(result.currency),
+            monthsSaved: 0,
+          },
+        )
       : undefined;
 
   const editingEvent = selected && query.editEventId ? selected.events.find((e) => e.id === query.editEventId) : undefined;
@@ -349,6 +403,10 @@ export default async function SimulationPage({
           reducePayment: dict.simulation.reducePayment,
           shortenTerm: dict.simulation.shortenTerm,
           prepaymentAmount: dict.simulation.prepaymentAmount,
+          repeatUntil: dict.simulation.repeatUntil,
+          repeatUntilHint: dict.simulation.repeatUntilHint,
+          alsoStop: dict.simulation.alsoStop,
+          alsoStopHint: dict.simulation.alsoStopHint,
           newRatePercent: dict.simulation.newRatePercent,
           newRatePercentHint: dict.simulation.newRatePercentHint,
           addEvent: dict.simulation.addEvent,
@@ -378,9 +436,29 @@ export default async function SimulationPage({
 
       {/* Liquidity projection */}
       <div className="bg-surface-container-lowest border border-outline-variant rounded-sm p-4 md:p-6">
-        <div className="flex items-center gap-2 mb-4 md:mb-6">
+        <div className="flex items-center justify-between flex-wrap gap-3 mb-4 md:mb-6">
           <h3 className="text-headline-sm text-on-surface">{dict.simulation.liquidityProjection}</h3>
+          <EmergencyFundPicker
+            action={setEmergencyFundAction.bind(null, lang)}
+            months={result.emergencyFund?.months ?? 0}
+            options={[0, 3, 6, 9, 12, 18, 24]}
+            label={dict.simulation.emergencyFund}
+            offLabel={dict.simulation.emergencyFundOff}
+            monthsLabel={dict.simulation.emergencyFundMonths}
+          />
         </div>
+        {alertLines.length > 0 ? (
+          <ul className="mb-4 flex flex-col gap-1 border border-status-danger/40 bg-status-danger/5 rounded-sm px-3 py-2" data-testid="liquidity-alerts">
+            {alertLines.map((line) => (
+              <li key={line} className="flex items-start gap-2 text-body-sm text-on-surface">
+                <span className="material-symbols-outlined text-status-danger" style={{ fontSize: "18px" }} aria-hidden="true">
+                  warning
+                </span>
+                {line}
+              </li>
+            ))}
+          </ul>
+        ) : null}
         <SimulationChartCard
           base={result.baseProjection}
           scenario={result.scenarioProjection}
@@ -392,6 +470,16 @@ export default async function SimulationPage({
           ratePercentLabel={dict.simulation.ratePercentLabel}
           effortRatePercentLabel={dict.simulation.dtiShortLabel}
           liquidityLegend={dict.simulation.liquidityLegend}
+          {...(result.emergencyFund
+            ? {
+                emergencyFund: {
+                  amount: Number(result.emergencyFund.amount),
+                  label: dict.simulation.emergencyFundLine
+                    .replace("{n}", String(result.emergencyFund.months))
+                    .replace("{amount}", formatMoney(Money.fromDecimalString(result.emergencyFund.amount, result.currency), lang)),
+                },
+              }
+            : {})}
           {...(selected && result.withoutPrepaymentsProjection
             ? {
                 withoutPrepayments: result.withoutPrepaymentsProjection,
@@ -433,6 +521,89 @@ export default async function SimulationPage({
         />
       </div>
 
+      {selected && result.prepaymentEffects.length > 0 ? (
+        <div className="bg-surface-container-lowest border border-outline-variant rounded-sm p-4 md:p-6" data-testid="prepayment-effects">
+          <h3 className="text-headline-sm text-on-surface">{dict.simulation.prepaymentEffectsTitle}</h3>
+          {liquidityGap ? (
+            <p className="text-body-md text-on-surface-variant mt-1">
+              {dict.simulation.peLiquidityGap
+                .replace("{amount}", formatMoney(liquidityGap.amount, lang))
+                .replace("{date}", formatMonthYear(liquidityGap.date, lang))}
+            </p>
+          ) : null}
+          <div className="overflow-x-auto mt-4">
+            <table className="w-full text-left text-body-sm tabular-nums">
+              <thead>
+                <tr className="text-label-sm text-on-surface-variant border-b border-outline-variant">
+                  <th className="py-2 pr-4 font-normal">{dict.simulation.date}</th>
+                  <th className="py-2 pr-4 font-normal">{dict.simulation.loan}</th>
+                  <th className="py-2 pr-4 font-normal text-right">{dict.simulation.peCashOut}</th>
+                  <th className="py-2 pr-4 font-normal text-right">{dict.simulation.pePayment}</th>
+                  <th className="py-2 pr-4 font-normal text-right">{dict.simulation.peInstalmentsFewer}</th>
+                  <th className="py-2 pr-4 font-normal text-right">{dict.simulation.peInterestSaved}</th>
+                  <th className="py-2 pr-4 font-normal text-right">{dict.simulation.peNetGain}</th>
+                  <th className="py-2 font-normal text-right">{dict.simulation.peBreakEven}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {result.prepaymentEffects.map((pe) => {
+                  const loanName = loanOptions.find((l) => l.id === pe.loanId)?.name ?? pe.loanId;
+                  const e = pe.effect;
+                  return (
+                    <tr key={pe.eventId} className="border-b border-outline-variant">
+                      <td className="py-2 pr-4 text-on-surface whitespace-nowrap">{formatDate(pe.date, lang)}</td>
+                      <td className="py-2 pr-4 text-on-surface">
+                        {loanName}
+                        <span className="block eyebrow">{pe.strategy === "shorten_term" ? dict.simulation.shortenTerm : dict.simulation.reducePayment}</span>
+                      </td>
+                      {!pe.applied || !e ? (
+                        <td colSpan={6} className="py-2 text-label-sm text-on-surface-variant">
+                          {!pe.applied ? dict.simulation.peNotApplied : dict.simulation.peNoData}
+                        </td>
+                      ) : (
+                        <>
+                          <td className="py-2 pr-4 text-right text-on-surface">{formatMoney(e.cashOut, lang)}</td>
+                          <td className="py-2 pr-4 text-right text-on-surface whitespace-nowrap">
+                            {formatMoney(e.paymentBefore, lang)} → {formatMoney(e.paymentAfter, lang)}
+                          </td>
+                          <td className="py-2 pr-4 text-right text-on-surface">{e.monthsSaved > 0 ? e.monthsSaved : "—"}</td>
+                          <td className="py-2 pr-4 text-right text-on-surface">{formatMoney(e.interestSaved, lang)}</td>
+                          <td className={`py-2 pr-4 text-right font-semibold ${e.netGain.isNegative() ? "text-status-danger" : "text-status-healthy"}`}>
+                            {formatMoney(e.netGain, lang)}
+                          </td>
+                          <td className="py-2 text-right text-on-surface whitespace-nowrap">
+                            {e.breakEvenMonths !== undefined
+                              ? dict.simulation.peBreakEvenValue
+                                  .replace("{years}", (e.breakEvenMonths / 12).toLocaleString(lang, { maximumFractionDigits: 1 }))
+                                  .replace("{months}", String(e.breakEvenMonths))
+                              : "—"}
+                          </td>
+                        </>
+                      )}
+                    </tr>
+                  );
+                })}
+              </tbody>
+              {prepaymentTotals && result.prepaymentEffects.length > 1 ? (
+                <tfoot>
+                  <tr className="font-semibold text-on-surface">
+                    <td className="py-2 pr-4" colSpan={2}>{dict.simulation.peTotal}</td>
+                    <td className="py-2 pr-4 text-right">{formatMoney(prepaymentTotals.cashOut, lang)}</td>
+                    <td className="py-2 pr-4" />
+                    <td className="py-2 pr-4 text-right">{prepaymentTotals.monthsSaved > 0 ? prepaymentTotals.monthsSaved : "—"}</td>
+                    <td className="py-2 pr-4 text-right">{formatMoney(prepaymentTotals.interestSaved, lang)}</td>
+                    <td className={`py-2 pr-4 text-right ${prepaymentTotals.netGain.isNegative() ? "text-status-danger" : "text-status-healthy"}`}>
+                      {formatMoney(prepaymentTotals.netGain, lang)}
+                    </td>
+                    <td className="py-2" />
+                  </tr>
+                </tfoot>
+              ) : null}
+            </table>
+          </div>
+        </div>
+      ) : null}
+
       {result.hasAssets ? (
         <div className="bg-surface-container-lowest border border-outline-variant rounded-sm p-4 md:p-6" data-testid="net-worth-card">
           <h3 className="text-headline-sm text-on-surface">{dict.simulation.netWorthTitle}</h3>
@@ -473,70 +644,6 @@ export default async function SimulationPage({
               </div>
             </div>
           </div>
-          {selected && result.prepaymentEffects.length > 0 ? (
-            <div className="bg-surface-container-lowest border border-outline-variant rounded-sm p-5" data-testid="prepayment-effects">
-              <h4 className="text-label-md text-on-surface font-semibold mb-1">{dict.simulation.prepaymentEffectsTitle}</h4>
-              {liquidityGap ? (
-                <p className="text-body-sm text-on-surface-variant mb-4">
-                  {dict.simulation.peLiquidityGap
-                    .replace("{amount}", formatMoney(liquidityGap.amount, lang))
-                    .replace("{date}", formatMonthYear(liquidityGap.date, lang))}
-                </p>
-              ) : null}
-              <ul className="flex flex-col gap-4">
-                {result.prepaymentEffects.map((pe) => {
-                  const loanName = loanOptions.find((l) => l.id === pe.loanId)?.name ?? pe.loanId;
-                  const e = pe.effect;
-                  return (
-                    <li key={pe.eventId} className="border-t border-outline-variant pt-3 first:border-0 first:pt-0">
-                      <div className="flex justify-between gap-3 mb-2">
-                        <span className="text-body-md text-on-surface font-medium">{loanName}</span>
-                        <span className="eyebrow">
-                          {formatDate(pe.date, lang)} · {pe.strategy === "shorten_term" ? dict.simulation.shortenTerm : dict.simulation.reducePayment}
-                        </span>
-                      </div>
-                      {!pe.applied ? (
-                        <p className="text-label-sm text-status-danger">{dict.simulation.peNotApplied}</p>
-                      ) : !e ? (
-                        <p className="text-label-sm text-on-surface-variant">{dict.simulation.peNoData}</p>
-                      ) : (
-                        <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-body-sm">
-                          <dt className="text-on-surface-variant">{dict.simulation.peCashOut}</dt>
-                          <dd className="text-right text-on-surface">{formatMoney(e.cashOut, lang)}</dd>
-                          <dt className="text-on-surface-variant">{dict.simulation.pePayment}</dt>
-                          <dd className="text-right text-on-surface">
-                            {formatMoney(e.paymentBefore, lang)} → {formatMoney(e.paymentAfter, lang)}
-                          </dd>
-                          {e.monthsSaved > 0 ? (
-                            <>
-                              <dt className="text-on-surface-variant">{dict.simulation.peInstalmentsFewer}</dt>
-                              <dd className="text-right text-on-surface">{e.monthsSaved}</dd>
-                            </>
-                          ) : null}
-                          <dt className="text-on-surface-variant">{dict.simulation.peInterestSaved}</dt>
-                          <dd className="text-right text-on-surface">{formatMoney(e.interestSaved, lang)}</dd>
-                          <dt className="text-on-surface-variant">{dict.simulation.peNetGain}</dt>
-                          <dd className={`text-right font-semibold ${e.netGain.isNegative() ? "text-status-danger" : "text-status-healthy"}`}>
-                            {formatMoney(e.netGain, lang)}
-                          </dd>
-                          {e.breakEvenMonths !== undefined ? (
-                            <>
-                              <dt className="text-on-surface-variant">{dict.simulation.peBreakEven}</dt>
-                              <dd className="text-right text-on-surface">
-                                {dict.simulation.peBreakEvenValue
-                                  .replace("{years}", (e.breakEvenMonths / 12).toLocaleString(lang, { maximumFractionDigits: 1 }))
-                                  .replace("{months}", String(e.breakEvenMonths))}
-                              </dd>
-                            </>
-                          ) : null}
-                        </dl>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ) : null}
         </div>
 
         {/* Right: Scenario management + event form */}

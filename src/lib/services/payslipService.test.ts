@@ -77,10 +77,16 @@ describe("payslipService", () => {
     expect(view.problems).toEqual(
       expect.arrayContaining([
         { filePath: "copy of january.pdf", status: "duplicate", detail: "2026/01 - Janeiro.pdf" },
-        { filePath: "2026/notes.pdf", status: "unreadable", detail: "unknown_layout" },
-        { filePath: "2026/broken.pdf", status: "unreadable", detail: "read_error" },
+        expect.objectContaining({ filePath: "2026/notes.pdf", status: "unreadable", detail: "unknown_layout", fileId: expect.stringMatching(/^[0-9a-f]{64}$/) }),
+        expect.objectContaining({ filePath: "2026/broken.pdf", status: "unreadable", detail: "read_error" }),
       ]),
     );
+    // Duplicates are only reported; an unreadable file can be ignored like an excluded payslip.
+    expect(view.problems.find((p) => p.status === "duplicate")?.fileId).toBeUndefined();
+    await excludePayslip(view.problems.find((p) => p.filePath === "2026/notes.pdf")!.fileId!);
+    const after = await getIncomeView();
+    expect(after.problems.map((p) => p.filePath)).not.toContain("2026/notes.pdf");
+    expect(after.excluded.map((p) => p.filePath)).toContain("2026/notes.pdf");
     expect(view.history?.years).toHaveLength(1);
     expect(view.latest.map((p) => p.period)).toEqual(["2026-03"]);
     expect(view.latest[0]?.netBank.toDecimalString()).toBe("2370.00");
