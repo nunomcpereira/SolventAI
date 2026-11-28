@@ -25,20 +25,21 @@ export async function setEmergencyFundMonths(months: number): Promise<void> {
   await set(EMERGENCY_FUND_MONTHS, String(months));
 }
 
-const PAYSLIP_PDF_PASSWORD = "payslip_pdf_password";
+// Preference key (a name, not a secret) under which the PDF unlock phrase is kept.
+const PDF_UNLOCK_KEY = "payslip_pdf_unlock";
 
 /**
  * Password for payslip PDFs that come locked (often the employee's tax number). Kept only
  * in this tenant's local database, like the payslips themselves, and never shown back.
  */
 export async function getPayslipPdfPassword(): Promise<string | undefined> {
-  const value = await get(PAYSLIP_PDF_PASSWORD);
+  const value = await get(PDF_UNLOCK_KEY);
   return value ? value : undefined;
 }
 
 export async function setPayslipPdfPassword(password: string): Promise<void> {
   const trimmed = password.trim();
   if (trimmed.length > 200) throw new Error("Password too long");
-  if (trimmed) await set(PAYSLIP_PDF_PASSWORD, trimmed);
-  else (await getDb()).prepare("DELETE FROM preferences WHERE key = ?").run(PAYSLIP_PDF_PASSWORD);
+  if (trimmed) await set(PDF_UNLOCK_KEY, trimmed);
+  else (await getDb()).prepare("DELETE FROM preferences WHERE key = ?").run(PDF_UNLOCK_KEY);
 }
