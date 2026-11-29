@@ -9,7 +9,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("./seed.js", () => ({ ensureSeeded: async () => {} }));
 
 import { getDb } from "./db.js";
-import { importStatement, getProposals, applyProposals, dismissProposal, restoreProposal, BankImportError, deleteImport, getActualVsPlan, getActualMonthlySavings } from "./bankImportService.js";
+import { importStatement, getProposals, applyProposals, dismissProposal, restoreProposal, BankImportError, deleteImport, getActualVsPlan, getActualMonthlySavings, getMonthlySummary } from "./bankImportService.js";
 import { createSqliteAccountRepository, createSqliteRecurringTransferRepository, createSqliteExpenseRepository } from "../db/repositories/index.js";
 import { parseAccount } from "../../domain/accounts/account.js";
 
@@ -113,5 +113,43 @@ describe("bankImportService", () => {
     expect(one).toMatchObject({ from: "2026-02", to: "2026-02" });
     expect(one!.previous?.average.toDecimalString()).toBe("1190.00");
     expect(one!.previous?.to).toBe("2026-01");
+  });
+
+  it("sends a Revolut statement to the Revolut account and counts what's spent there, not the top-up", async () => {
+    const db = await getDb();
+    await createSqliteAccountRepository(db).save(
+      parseAccount({
+        id: "rev",
+        name: "Revolut",
+        type: "other",
+        currency: "EUR",
+        initialBalance: { minorUnits: "0", currency: "EUR" },
+        minimumReserve: { minorUnits: "0", currency: "EUR" },
+        active: true,
+        isDefault: false,
+      }),
+    );
+    const revolut = new Uint8Array(readFileSync(join(process.cwd(), "fixtures/bank/revolut-sample.csv")));
+    const result = await importStatement({ fileName: "r.csv", bytes: revolut, updateBalance: true });
+    expect(result).toMatchObject({ accountId: "rev", rowCount: 4, balanceUpdated: true, periodEnd: "2026-02-03" });
+    await importStatement({ fileName: "m.csv", bytes: fixture(), updateBalance: false });
+    // Both accounts' complete months: January (the Revolut file ends in early February).
+    // CGD +1190 in; Revolut −4.50 and −41.00 spent; its 300 top-up isn't income.
+    const s = await getActualMonthlySavings();
+    expect(s).toMatchObject({ months: 1, from: "2026-01", to: "2026-01" });
+    expect(s!.average.toDecimalString()).toBe("1144.50");
+    expect(s!.averageIncome.toDecimalString()).toBe("1190.00");
+  });
+
+  it("summarises a month against the ones before", async () => {
+    await importStatement({ fileName: "m.csv", bytes: fixture(), updateBalance: false });
+    const view = (await getMonthlySummary())!;
+    expect(view.months).toEqual(["2026-01", "2026-02"]);
+    expect(view.summary).toMatchObject({ month: "2026-02", income: 2500, saved: 100, loans: 0 });
+    expect(view.summary.spending).toBeCloseTo(40, 6);
+    expect(view.summary.net).toBeCloseTo(2460, 6);
+    expect(view.summary.usual).toMatchObject({ months: 1, income: 1190 });
+    expect((await getMonthlySummary("2026-01"))!.summary.usual).toBeUndefined();
+    expect((await getMonthlySummary("1999-01"))!.summary.month).toBe("2026-02");
   });
 });

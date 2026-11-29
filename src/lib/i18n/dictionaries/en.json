@@ -55,7 +55,37 @@
     "monthlySavingsBankHint": "Actual average from {from} to {to} ({months} months): money in minus money out in the imported bank movements. Money put into savings or investments counts as saved; money moved to accounts you spend from (e.g. Revolut) or of unknown destination counts as spent; money back from savings isn't income. In brackets, the share of those months' average income ({income}). The plan expects {planned}/month.",
     "monthlySavingsShare": "{percent}% of income",
     "monthlySavingsIncome": "Average income: {income}/month",
-    "monthlySavingsChange": "{arrow} {amount} vs. the average to {to}"
+    "monthlySavingsChange": "{arrow} {amount} vs. the average to {to}",
+    "goals": {
+      "title": "Goals",
+      "help": "Liquidity, net worth or debt targets. The expected date uses your real pace: the average savings from imported movements and the principal your instalments pay off.",
+      "empty": "No goals yet.",
+      "name": "Goal",
+      "kind": "Kind",
+      "kinds": {
+        "liquidity": "Have liquidity",
+        "net_worth": "Net worth",
+        "debt": "Bring debt down to"
+      },
+      "target": "Amount",
+      "targetDate": "By (optional)",
+      "add": "Add goal",
+      "delete": "Delete",
+      "reached": "Reached.",
+      "remaining": "{amount} to go",
+      "onTrack": "On track",
+      "offTrack": "Behind",
+      "expected": "expected ≈ {month} at {pace}/month",
+      "noPace": "no pace to get there (real savings don't move this)",
+      "required": "needs {amount}/month by {date}",
+      "pastDate": "{date} has passed",
+      "errors": {
+        "name": "Name the goal.",
+        "kind": "Pick a kind.",
+        "target": "Invalid amount.",
+        "date": "Invalid date."
+      }
+    }
   },
   "accounts": {
     "title": "Income and balances",
@@ -673,7 +703,7 @@
     "title": "Bank import",
     "subtitle": "Import your bank's movements (CSV) to update the balance and get proposals for recurring income, expenses and transfers, based on your actual history.",
     "dropHint": "Choose the statement file",
-    "supportedBanks": "Supported: Caixa Geral de Depósitos (“Consultar saldos e movimentos” CSV export).",
+    "supportedBanks": "Supported: Caixa Geral de Depósitos (“Consultar saldos e movimentos” CSV export) and Revolut (account statement CSV).",
     "accountLabel": "Account",
     "accountAuto": "Automatic (linked account, else {name})",
     "updateBalance": "Set the account balance to the statement's closing balance",
@@ -768,12 +798,31 @@
       "bonus": "Bonus",
       "pension": "Pension",
       "freelance": "Freelance",
-      "investment": "Investment"
+      "investment": "Investment",
+      "transfer_out": "Transfers to spending accounts"
     },
     "dropOr": "or drag it here",
     "dropHere": "Drop the file here",
     "fileSelected": "Chosen: {name}",
-    "wrongType": "That file isn't a {types} file."
+    "wrongType": "That file isn't a {types} file.",
+    "summary": {
+      "title": "{month} summary",
+      "previous": "Previous month",
+      "next": "Next month",
+      "income": "In",
+      "spending": "Spent",
+      "loans": "Instalments",
+      "saved": "Put aside",
+      "net": "Stayed",
+      "ofIncome": "{percent}% of income",
+      "usual": "usual {amount}",
+      "plan": "plan {amount}",
+      "biggestChanges": "Biggest changes from the usual",
+      "noChanges": "No earlier months to compare with yet.",
+      "pending": "{count} new recurring movements aren't in the plan yet.",
+      "review": "Review",
+      "basis": "From the imported movements. \"Usual\" is the mean of the {months} months before. \"Put aside\" went to savings or investments; money moved to accounts you spend from counts as spent."
+    }
   },
   "expenseStats": {
     "title": "Recurring expenses overview",

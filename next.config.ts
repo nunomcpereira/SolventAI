@@ -4,6 +4,9 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   // e2e builds into its own dir so it never clobbers a running `next dev` (.next).
   distDir: process.env.NEXT_DIST_DIR ?? ".next",
+  // …and type-checks with its own tsconfig, which leaves out `.next/types`: a running
+  // `next dev` rewrites those files, and a build reading them mid-write failed at random.
+  typescript: { tsconfigPath: process.env.NEXT_TSCONFIG ?? "tsconfig.json" },
   devIndicators: { position: "bottom-right" },
   // pdfjs-dist manages its own worker-thread loading internally (including a
   // "fake worker" fallback path); webpack's bundling of that logic breaks worker

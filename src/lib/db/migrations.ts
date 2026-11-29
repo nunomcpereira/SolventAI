@@ -415,4 +415,20 @@ export const MIGRATIONS: Migration[] = [
       ALTER TABLE assets ADD COLUMN price_source TEXT;
     `,
   },
+  {
+    // Money goals (liquidity, net worth, debt) with an optional target date.
+    id: "0027_goals",
+    sql: `
+      CREATE TABLE goals (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        target_minor_units TEXT NOT NULL,
+        currency TEXT NOT NULL,
+        target_date TEXT,
+        start_minor_units TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+    `,
+  },
 ];

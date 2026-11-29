@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { useKeepValuesSubmit } from "../ui/useKeepValuesSubmit.js";
 import { AssetMapPicker, type AssetMapPickerLabels } from "./AssetMapPicker.js";
 import { TYPOLOGIES } from "../../engine/assets/marketEstimate.js";
 
@@ -168,6 +169,7 @@ export function AssetsCard({
   action: (prev: AssetCardResult, formData: FormData) => Promise<AssetCardResult>;
 }) {
   const [result, run, pending] = useActionState(action, null);
+  const onSubmit = useKeepValuesSubmit(run);
   const messageFor = (r: AssetCardResult): { text: string; ok: boolean } | undefined => {
     if (!r) return undefined;
     if (r.kind === "error") return { text: labels.errors[r.code] ?? r.code, ok: false };
@@ -193,7 +195,7 @@ export function AssetsCard({
             </span>
           ) : null}
           {rows.length > 0 ? (
-            <form action={run}>
+            <form onSubmit={onSubmit}>
               <button
                 type="submit"
                 name="_op"
@@ -214,7 +216,7 @@ export function AssetsCard({
       {rows.length === 0 ? <p className="text-body-md text-on-surface-variant mb-stack-md">{labels.empty}</p> : null}
       <div className="flex flex-col gap-3">
         {rows.map((row) => (
-          <form key={rowKey(row)} action={run} className="grid grid-cols-2 md:grid-cols-8 gap-2 items-end border-b border-outline-variant pb-3" data-testid="asset-row">
+          <form key={rowKey(row)} onSubmit={onSubmit} className="grid grid-cols-2 md:grid-cols-8 gap-2 items-end border-b border-outline-variant pb-3" data-testid="asset-row">
             <input type="hidden" name="assetId" value={row.id} />
             <Fields row={row} labels={labels} defaultCurrency={defaultCurrency} today={today} />
             <div className="flex flex-col gap-1 col-span-2 md:col-span-8 md:flex-row md:items-center md:justify-between">
@@ -241,7 +243,7 @@ export function AssetsCard({
             ) : null}
           </form>
         ))}
-        <form key={`new-${result?.kind === "saved" && !rowOf ? rows.length : "x"}`} action={run} className="grid grid-cols-2 md:grid-cols-8 gap-2 items-end" data-testid="asset-new">
+        <form key={`new-${result?.kind === "saved" && !rowOf ? rows.length : "x"}`} onSubmit={onSubmit} className="grid grid-cols-2 md:grid-cols-8 gap-2 items-end" data-testid="asset-new">
           <Fields labels={labels} defaultCurrency={defaultCurrency} today={today} />
           <div className="col-span-2 md:col-span-8 flex flex-wrap items-center gap-3">
             <button type="submit" name="_op" value="save" disabled={pending} className="bg-primary text-on-primary rounded-lg px-4 py-2 text-label-md font-medium hover:opacity-90 disabled:opacity-50">

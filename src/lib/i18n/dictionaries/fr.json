@@ -55,7 +55,37 @@
     "monthlySavingsBankHint": "Moyenne réelle de {from} à {to} ({months} mois) : entrées moins sorties dans les mouvements bancaires importés. Ce qui va à l'épargne ou aux placements compte comme épargné ; ce qui va vers des comptes de dépense (ex. Revolut) ou sans destination connue compte comme dépensé ; l'argent qui revient de l'épargne n'est pas un revenu. Entre parenthèses, la part du revenu moyen de ces mois ({income}). Le plan prévoit {planned}/mois.",
     "monthlySavingsShare": "{percent}% du revenu",
     "monthlySavingsIncome": "Revenu moyen : {income}/mois",
-    "monthlySavingsChange": "{arrow} {amount} par rapport à la moyenne jusqu'à {to}"
+    "monthlySavingsChange": "{arrow} {amount} par rapport à la moyenne jusqu'à {to}",
+    "goals": {
+      "title": "Objectifs",
+      "help": "Objectifs de liquidités, de patrimoine net ou de dette. La date prévue utilise votre rythme réel : l'épargne moyenne des mouvements importés et le capital remboursé par les mensualités.",
+      "empty": "Aucun objectif pour l'instant.",
+      "name": "Objectif",
+      "kind": "Type",
+      "kinds": {
+        "liquidity": "Avoir des liquidités",
+        "net_worth": "Patrimoine net",
+        "debt": "Ramener la dette à"
+      },
+      "target": "Montant",
+      "targetDate": "Avant le (facultatif)",
+      "add": "Ajouter un objectif",
+      "delete": "Supprimer",
+      "reached": "Atteint.",
+      "remaining": "Reste {amount}",
+      "onTrack": "En bonne voie",
+      "offTrack": "En retard",
+      "expected": "prévu ≈ {month} à {pace}/mois",
+      "noPace": "aucun rythme pour y arriver (l'épargne réelle ne fait pas bouger ce chiffre)",
+      "required": "il faut {amount}/mois d'ici {date}",
+      "pastDate": "la date {date} est passée",
+      "errors": {
+        "name": "Nommez l'objectif.",
+        "kind": "Choisissez le type.",
+        "target": "Montant invalide.",
+        "date": "Date invalide."
+      }
+    }
   },
   "accounts": {
     "title": "Revenus et soldes",
@@ -673,7 +703,7 @@
     "title": "Import bancaire",
     "subtitle": "Importez les mouvements de votre banque (CSV) pour mettre à jour le solde et recevoir des propositions de revenus, dépenses et virements récurrents, d'après votre historique réel.",
     "dropHint": "Choisissez le fichier de relevé",
-    "supportedBanks": "Pris en charge : Caixa Geral de Depósitos (export CSV « Consultar saldos e movimentos »).",
+    "supportedBanks": "Pris en charge : Caixa Geral de Depósitos (export CSV « Consultar saldos e movimentos ») et Revolut (relevé de compte CSV).",
     "accountLabel": "Compte",
     "accountAuto": "Automatique (compte associé, sinon {name})",
     "updateBalance": "Mettre le solde du compte au solde final du relevé",
@@ -768,12 +798,31 @@
       "bonus": "Prime",
       "pension": "Pension",
       "freelance": "Indépendant",
-      "investment": "Placements"
+      "investment": "Placements",
+      "transfer_out": "Virements vers des comptes de dépense"
     },
     "dropOr": "ou glissez-le ici",
     "dropHere": "Déposez le fichier ici",
     "fileSelected": "Choisi : {name}",
-    "wrongType": "Ce fichier n'est pas un fichier {types}."
+    "wrongType": "Ce fichier n'est pas un fichier {types}.",
+    "summary": {
+      "title": "Bilan de {month}",
+      "previous": "Mois précédent",
+      "next": "Mois suivant",
+      "income": "Entrées",
+      "spending": "Dépenses",
+      "loans": "Mensualités",
+      "saved": "Mis de côté",
+      "net": "Restant",
+      "ofIncome": "{percent}% des entrées",
+      "usual": "habituel {amount}",
+      "plan": "plan {amount}",
+      "biggestChanges": "Ce qui a le plus changé",
+      "noChanges": "Pas encore de mois antérieurs à comparer.",
+      "pending": "{count} nouveaux mouvements récurrents ne sont pas encore dans le plan.",
+      "review": "Revoir",
+      "basis": "D'après les mouvements importés. « Habituel » est la moyenne des {months} mois précédents. « Mis de côté » est allé à l'épargne ou aux placements ; l'argent vers des comptes de dépense compte comme dépensé."
+    }
   },
   "expenseStats": {
     "title": "Aperçu des dépenses récurrentes",

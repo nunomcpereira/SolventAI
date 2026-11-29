@@ -19,6 +19,10 @@ import { getTheme } from "../../../lib/themeServer.js";
 import { listAssets, assetsValuer } from "../../../lib/services/assetsService.js";
 import { appTodayIso } from "../../../lib/services/db.js";
 import { getActualMonthlySavings } from "../../../lib/services/bankImportService.js";
+import { listGoals } from "../../../lib/services/goalsService.js";
+import { Money } from "../../../engine/money/money.js";
+import { GoalsCard, type GoalRow } from "../../../components/dashboard/GoalsCard.js";
+import { goalAction } from "./actions.js";
 import {
   createDashboardAccountAction,
   createDashboardLoanAction,
@@ -212,6 +216,36 @@ export default async function DashboardPage({
   const assetsToday = hasAssets ? (await assetsValuer(data.currency))(await appTodayIso()) : undefined;
   const netWorth = assetsToday ? balance.add(assetsToday) : undefined;
 
+  // Goals: progress from today's figures, expected month at the current pace.
+  const goals = await listGoals();
+  const g = dict.dashboard.goals;
+  const goalMoney = (n: number) => formatMoney(Money.fromDecimalString(n.toFixed(2), data.currency), lang);
+  const goalRows: GoalRow[] = goals.map((goal) => {
+    const p = goal.progress;
+    return {
+      id: goal.id,
+      name: goal.name,
+      kind: goal.kind,
+      target: formatMoney(goal.target, lang),
+      current: formatMoney(goal.current, lang),
+      remaining: goalMoney(p.remaining),
+      progress: p.progress,
+      reached: p.reached,
+      pace: p.expectedMonth
+        ? g.expected.replace("{month}", formatMonthYear(`${p.expectedMonth}-01`, lang)).replace("{pace}", formatMoney(goal.pacePerMonth, lang))
+        : g.noPace,
+      ...(goal.targetDate
+        ? {
+            deadline:
+              p.requiredPerMonth !== undefined
+                ? g.required.replace("{amount}", goalMoney(p.requiredPerMonth)).replace("{date}", formatMonthYear(goal.targetDate, lang))
+                : g.pastDate.replace("{date}", formatMonthYear(goal.targetDate, lang)),
+          }
+        : {}),
+      ...(p.onTrack !== undefined ? { onTrack: p.onTrack } : {}),
+    };
+  });
+
   // Real monthly savings: the imported bank movements (12 complete months, own-account
   // transfers left out), or else the trend of the balances entered; with its share of
   // the average income over the same months.
@@ -358,6 +392,12 @@ export default async function DashboardPage({
           />
         </aside>
       </div>
+
+      <GoalsCard
+        goals={goalRows}
+        action={goalAction.bind(null, lang)}
+        labels={{ ...dict.dashboard.goals, kinds: dict.dashboard.goals.kinds, errors: dict.dashboard.goals.errors }}
+      />
 
       {balanceDrift.accountId && (balanceDrift.projected.length > 0 || balanceDrift.actual.length > 0) && (
         <section id="balance-drift" className="min-w-0">

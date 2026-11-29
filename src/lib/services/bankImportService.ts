@@ -17,7 +17,8 @@ import { IsoDate } from "../../engine/dates/isoDate.js";
 import { type Frequency } from "../../engine/dates/frequency.js";
 import { decodeStatementBytes, StatementParseError, type ParsedStatement } from "../../engine/bankImport/statement.js";
 import { parseStatement } from "../../engine/bankImport/parseStatement.js";
-import { looksLikeOwnTransfer, looksLikeSavingsOrInvestment } from "../../engine/bankImport/merchant.js";
+import { looksLikeOwnTransfer, looksLikeSavingsOrInvestment, normalizeText } from "../../engine/bankImport/merchant.js";
+import { summarizeMonth, type MonthFlows, type MonthlySummary } from "../../engine/metrics/monthlySummary.js";
 import { analyzeHistory, type Proposal, type ProposalKind } from "../../engine/bankImport/recurrence.js";
 import { getLoanSchedule, periodsElapsedBefore, MissingRateDataError } from "./loanService.js";
 import { createRecurringExpense, createRecurringIncome, updateRecurringExpense, updateRecurringIncome } from "./recurringItemsService.js";
@@ -75,9 +76,15 @@ async function resolveAccount(statement: ParsedStatement, accountId: string | un
   const db = await getDb();
   const accounts = await createSqliteAccountRepository(db).list();
   const linked = statement.externalAccountRef ? createSqliteBankImportRepository(db).accountForExternalRef(statement.externalAccountRef) : undefined;
+  // A file without an account number (Revolut) goes to the account named after its bank
+  // the first time, rather than the default one; later files follow the link.
+  const byBankName = statement.accountLabel
+    ? accounts.find((a) => a.active && normalizeText(a.name).includes(normalizeText(statement.accountLabel!)))
+    : undefined;
   const account =
     accounts.find((a) => a.id === accountId) ??
     accounts.find((a) => a.id === linked) ??
+    (statement.bank !== "cgd" ? byBankName : undefined) ??
     accounts.find((a) => a.isDefault) ??
     accounts[0];
   if (!account) throw new BankImportError("no_account", "Add an account before importing a statement");
@@ -504,25 +511,33 @@ export interface ActualMonthlySavings {
 }
 
 /**
- * Real monthly savings from the imported bank movements: for each of the last
- * `windowMonths` complete calendar months, what came in minus what went out, leaving out
- * transfers between the user's own accounts (moving money isn't spending it). The month
- * the statements end in counts only when they reach its last day. Undefined without at
- * least one complete month.
+ * Each complete month's real money flows across the imported accounts: income, spending
+ * by category, loan instalments and money put aside. Rules: money put into savings or
+ * investments is saved; moved to an account to spend from (Revolut) or of unknown
+ * destination it counts as spent ("transfer_out") — unless that account is imported too,
+ * when the move shows on both sides and neither counts; money back from savings, and
+ * top-ups from another own account, aren't income. Only months every imported account
+ * fully covers count.
  */
-export async function getActualMonthlySavings(windowMonths = 12): Promise<ActualMonthlySavings | undefined> {
+async function collectMonthlyFlows(): Promise<{ currency: string; flows: MonthFlows[] } | undefined> {
   const db = await getDb();
   const repo = createSqliteBankImportRepository(db);
   const [settings, accounts] = await Promise.all([getSettings(), createSqliteAccountRepository(db).list()]);
   const currency = settings.baseCurrency;
   const imported = accounts.filter((a) => a.active && repo.listImports(a.id).length > 0);
-  const net = new Map<string, number>();
-  const income = new Map<string, number>();
+  const byMonth = new Map<string, MonthFlows>();
+  const flowOf = (month: string) => {
+    let f = byMonth.get(month);
+    if (!f) byMonth.set(month, (f = { month, income: 0, spending: {}, loans: 0, saved: 0 }));
+    return f;
+  };
+  const importedNames = imported.map((a) => normalizeText(a.name)).filter((n) => n.length >= 3);
+  const betweenImported = (description: string, own: string) =>
+    importedNames.some((n) => n !== own && normalizeText(description).includes(n));
   let lastComplete: string | undefined;
   for (const account of imported) {
     const loaded = await loadAccountAnalysis(account.id);
     if (!loaded.analysis || !loaded.asOf) continue;
-    // The last month fully covered by this account's statements.
     const asOf = IsoDate.fromString(loaded.asOf);
     const endsMonth = asOf.addDays(1).month !== asOf.month;
     const last = endsMonth ? loaded.asOf.slice(0, 7) : asOf.addMonths(-1).toString().slice(0, 7);
@@ -531,37 +546,80 @@ export async function getActualMonthlySavings(windowMonths = 12): Promise<Actual
     for (const record of loaded.records) {
       const cls = loaded.analysis.movements.get(record.id);
       if (!cls) continue;
-      const kind = (cls.proposalKey ? choices.get(cls.proposalKey)?.kind : undefined) ?? cls.kind;
+      const chosen = cls.proposalKey ? choices.get(cls.proposalKey) : undefined;
+      const kind = chosen?.kind ?? cls.kind;
       const credit = BigInt(record.amountMinorUnits) > 0n;
-      // Money coming back from the user's own savings isn't income.
-      if (credit && looksLikeOwnTransfer(record.description)) continue;
-      // Money put into savings or investments is saved; moved to an account to spend
-      // from (Revolut) or of unknown destination, it counts as gone — that account's
-      // own movements aren't here to say otherwise.
-      if (kind === "transfer" && looksLikeSavingsOrInvestment(record.description)) continue;
+      if (credit && (looksLikeOwnTransfer(record.description) || record.bankCategory === "TOPUP")) continue;
+      if (kind === "transfer" && betweenImported(record.description, normalizeText(account.name))) continue;
       const raw = Money.fromMinorUnits(BigInt(record.amountMinorUnits), record.currency);
       const amount = Number((record.currency === currency ? raw : await convertMoneyToCurrency(raw, currency)).toDecimalString());
-      const month = record.bookingDate.slice(0, 7);
-      net.set(month, (net.get(month) ?? 0) + amount);
-      if (credit) income.set(month, (income.get(month) ?? 0) + amount);
+      const f = flowOf(record.bookingDate.slice(0, 7));
+      if (credit) f.income += amount;
+      else if (kind === "transfer" && looksLikeSavingsOrInvestment(record.description)) f.saved += -amount;
+      else if (kind === "loan") f.loans += -amount;
+      else {
+        const category = kind === "transfer" ? "transfer_out" : (chosen?.category ?? cls.category ?? "other");
+        f.spending[category] = (f.spending[category] ?? 0) - amount;
+      }
     }
   }
   if (!lastComplete) return undefined;
-  const complete = [...net.keys()].filter((m) => m <= lastComplete!).sort();
-  const months = complete.slice(-windowMonths);
-  if (months.length === 0) return undefined;
-  const mean = (list: string[], by: Map<string, number>) => list.reduce((s, m) => s + (by.get(m) ?? 0), 0) / list.length;
+  const flows = [...byMonth.values()].filter((f) => f.month <= lastComplete!).sort((a, b) => a.month.localeCompare(b.month));
+  return { currency, flows };
+}
+
+const monthNet = (f: MonthFlows) => f.income - Object.values(f.spending).reduce((s, v) => s + v, 0) - f.loans;
+
+/**
+ * Real monthly savings: the mean of the last `windowMonths` complete months' net flows
+ * (income − spending − instalments; see collectMonthlyFlows), with the average income
+ * and the same mean one month earlier. Undefined without a complete month.
+ */
+export async function getActualMonthlySavings(windowMonths = 12): Promise<ActualMonthlySavings | undefined> {
+  const collected = await collectMonthlyFlows();
+  if (!collected || collected.flows.length === 0) return undefined;
+  const { currency, flows } = collected;
+  const months = flows.slice(-windowMonths);
+  const before = flows.slice(0, -1).slice(-windowMonths);
+  const mean = (list: MonthFlows[], pick: (f: MonthFlows) => number) => list.reduce((s, f) => s + pick(f), 0) / list.length;
   const money = (n: number) => Money.fromDecimalString(n.toFixed(2), currency);
-  // The window one month back, only when it's as long as the current one.
-  const before = complete.slice(0, -1).slice(-windowMonths);
   return {
-    average: money(mean(months, net)),
-    averageIncome: money(mean(months, income)),
+    average: money(mean(months, monthNet)),
+    averageIncome: money(mean(months, (f) => f.income)),
     months: months.length,
-    from: months[0]!,
-    to: months[months.length - 1]!,
+    from: months[0]!.month,
+    to: months[months.length - 1]!.month,
     ...(before.length === months.length && before.length > 0
-      ? { previous: { average: money(mean(before, net)), to: before[before.length - 1]! } }
+      ? { previous: { average: money(mean(before, monthNet)), to: before[before.length - 1]!.month } }
       : {}),
   };
+}
+
+export interface MonthlySummaryView {
+  currency: string;
+  /** Complete months there's a summary for, oldest first. */
+  months: string[];
+  summary: MonthlySummary;
+  /** Recurring movements found in the statements and not yet in the plan (or dismissed). */
+  pendingProposals: number;
+}
+
+/** The summary of `month` (default: the latest complete one) against the months before and the plan. */
+export async function getMonthlySummary(month?: string): Promise<MonthlySummaryView | undefined> {
+  const collected = await collectMonthlyFlows();
+  if (!collected || collected.flows.length === 0) return undefined;
+  const { currency, flows } = collected;
+  const months = flows.map((f) => f.month);
+  const target = month && months.includes(month) ? month : months[months.length - 1]!;
+  const plan = await getActualVsPlan();
+  const plannedSpending = plan.comparison ? Number(plan.comparison.planTotal.toDecimalString()) : undefined;
+  const summary = summarizeMonth(flows, target, plannedSpending !== undefined ? { plannedSpending } : {})!;
+  let pendingProposals = 0;
+  const db = await getDb();
+  const repo = createSqliteBankImportRepository(db);
+  for (const account of (await createSqliteAccountRepository(db).list()).filter((a) => a.active && repo.listImports(a.id).length > 0)) {
+    const view = await getProposals(account.id);
+    pendingProposals += view.proposals.filter((p) => p.status === "new").length;
+  }
+  return { currency, months, summary, pendingProposals };
 }

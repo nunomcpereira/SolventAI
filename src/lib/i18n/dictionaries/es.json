@@ -55,7 +55,37 @@
     "monthlySavingsBankHint": "Media real de {from} a {to} ({months} meses): entradas menos salidas en los movimientos bancarios importados. Lo que va a ahorro o inversiones cuenta como ahorrado; lo que va a cuentas de gasto (p. ej. Revolut) o sin destino conocido cuenta como gastado; el dinero que vuelve del ahorro no es ingreso. Entre paréntesis, el % del ingreso medio de esos meses ({income}). El plan prevé {planned}/mes.",
     "monthlySavingsShare": "{percent}% del ingreso",
     "monthlySavingsIncome": "Ingreso medio: {income}/mes",
-    "monthlySavingsChange": "{arrow} {amount} frente a la media hasta {to}"
+    "monthlySavingsChange": "{arrow} {amount} frente a la media hasta {to}",
+    "goals": {
+      "title": "Objetivos",
+      "help": "Metas de liquidez, patrimonio neto o deuda. La fecha prevista usa tu ritmo real: el ahorro medio de los movimientos importados y el capital que amortizan las cuotas.",
+      "empty": "Aún no tienes objetivos.",
+      "name": "Objetivo",
+      "kind": "Tipo",
+      "kinds": {
+        "liquidity": "Tener liquidez",
+        "net_worth": "Patrimonio neto",
+        "debt": "Bajar la deuda a"
+      },
+      "target": "Importe",
+      "targetDate": "Hasta (opcional)",
+      "add": "Añadir objetivo",
+      "delete": "Borrar",
+      "reached": "Conseguido.",
+      "remaining": "Faltan {amount}",
+      "onTrack": "En camino",
+      "offTrack": "Retrasado",
+      "expected": "previsto ≈ {month} a {pace}/mes",
+      "noPace": "sin ritmo para llegar (el ahorro real no mueve este valor)",
+      "required": "necesitas {amount}/mes hasta {date}",
+      "pastDate": "la fecha {date} ya pasó",
+      "errors": {
+        "name": "Pon un nombre.",
+        "kind": "Elige el tipo.",
+        "target": "Importe no válido.",
+        "date": "Fecha no válida."
+      }
+    }
   },
   "accounts": {
     "title": "Ingresos y saldos",
@@ -673,7 +703,7 @@
     "title": "Importar movimientos",
     "subtitle": "Importa los movimientos de tu banco (CSV) para actualizar el saldo y recibir propuestas de ingresos, gastos y transferencias periódicas, basadas en tu historial real.",
     "dropHint": "Elige el archivo de movimientos",
-    "supportedBanks": "Compatible: Caixa Geral de Depósitos (exportación CSV de “Consultar saldos e movimentos”).",
+    "supportedBanks": "Compatible: Caixa Geral de Depósitos (exportación CSV de “Consultar saldos e movimentos”) y Revolut (extracto de cuenta en CSV).",
     "accountLabel": "Cuenta",
     "accountAuto": "Automática (cuenta vinculada, si no {name})",
     "updateBalance": "Fijar el saldo de la cuenta al saldo final del extracto",
@@ -768,12 +798,31 @@
       "bonus": "Prima",
       "pension": "Pensión",
       "freelance": "Autónomo",
-      "investment": "Inversiones"
+      "investment": "Inversiones",
+      "transfer_out": "Transferencias a cuentas de gasto"
     },
     "dropOr": "o arrástralo aquí",
     "dropHere": "Suelta el archivo aquí",
     "fileSelected": "Elegido: {name}",
-    "wrongType": "Ese archivo no es {types}."
+    "wrongType": "Ese archivo no es {types}.",
+    "summary": {
+      "title": "Resumen de {month}",
+      "previous": "Mes anterior",
+      "next": "Mes siguiente",
+      "income": "Entradas",
+      "spending": "Gastos",
+      "loans": "Cuotas",
+      "saved": "Apartado",
+      "net": "Quedó",
+      "ofIncome": "{percent}% de las entradas",
+      "usual": "habitual {amount}",
+      "plan": "plan {amount}",
+      "biggestChanges": "Lo que más cambió frente a lo habitual",
+      "noChanges": "Aún no hay meses anteriores para comparar.",
+      "pending": "{count} movimientos recurrentes nuevos aún no están en el plan.",
+      "review": "Revisar",
+      "basis": "De los movimientos importados. \"Habitual\" es la media de los {months} meses anteriores. \"Apartado\" fue a ahorro o inversiones; lo movido a cuentas de gasto cuenta como gastado."
+    }
   },
   "expenseStats": {
     "title": "Resumen de gastos periódicos",

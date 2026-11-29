@@ -17,6 +17,10 @@ test.describe("Bank import", () => {
     await expect(summary).toContainText("7 movements read, 7 new (0 already imported).");
     await expect(summary).toContainText("Running balance checks out");
     await expect(page.getByRole("heading", { name: /^Proposals · / })).toBeVisible();
+    // The month just imported is summarised at the top (the fixture's last complete month).
+    const monthSummary = page.getByTestId("monthly-summary");
+    await expect(monthSummary.getByRole("heading", { name: /summary$/ })).toBeVisible();
+    await expect(monthSummary.getByText("Put aside", { exact: true })).toBeVisible();
 
     await page.getByLabel("Set the account balance to the statement's closing balance").uncheck();
     await page.locator('input[type="file"][name="file"]').setInputFiles(fixture);

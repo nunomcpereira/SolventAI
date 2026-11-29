@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createAccount } from "../../../lib/services/accountsService.js";
 import { createLoan } from "../../../lib/services/loansPageService.js";
 import { createScenario } from "../../../lib/services/scenarioService.js";
+import { createGoal, deleteGoal, GoalInputError } from "../../../lib/services/goalsService.js";
 import { uploadContract } from "../../../lib/services/contractsService.js";
 import { getDictionary } from "../../../lib/i18n/getDictionary.js";
 import { type Language } from "../../../domain/settings/settings.js";
@@ -55,4 +56,31 @@ export async function extractDashboardLoanFromContractAction(
     extractionFailed: dict.wizards.extractionFailed,
     extractionSuccess: dict.wizards.extractionSuccess,
   });
+}
+
+/** What a goals-card action did; returned instead of redirecting so the page stays put. */
+export type GoalActionResult = { kind: "error"; code: string } | { kind: "created" } | { kind: "deleted" } | null;
+
+/** Creates (`_op` = create) or deletes (`_op` = delete) a goal. */
+export async function goalAction(lang: string, _prev: GoalActionResult, formData: FormData): Promise<GoalActionResult> {
+  const op = String(formData.get("_op") ?? "create");
+  try {
+    if (op === "delete") {
+      await deleteGoal(String(formData.get("goalId") ?? ""));
+      revalidatePath(`/${lang}/dashboard`);
+      return { kind: "deleted" };
+    }
+    const targetDate = String(formData.get("targetDate") ?? "");
+    await createGoal({
+      name: String(formData.get("name") ?? ""),
+      kind: String(formData.get("kind") ?? ""),
+      target: String(formData.get("target") ?? ""),
+      ...(targetDate ? { targetDate } : {}),
+    });
+    revalidatePath(`/${lang}/dashboard`);
+    return { kind: "created" };
+  } catch (error) {
+    if (error instanceof GoalInputError) return { kind: "error", code: error.code };
+    throw error;
+  }
 }

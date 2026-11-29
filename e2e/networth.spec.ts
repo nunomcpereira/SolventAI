@@ -37,7 +37,7 @@ test.describe("Net worth and prepayment effects", () => {
     await expect(page.getByTestId("asset-row").filter({ has: page.locator('input[name="municipality"][value="Lisboa"]') })).toHaveCount(1);
 
     await page.goto("/en/dashboard");
-    await expect(page.getByText("Net worth", { exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Net worth", exact: true })).toBeVisible();
 
     await page.goto("/en/simulation");
     await expect(page.getByTestId("net-worth-card")).toBeVisible();

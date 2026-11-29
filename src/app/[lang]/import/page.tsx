@@ -4,10 +4,11 @@ import { SUPPORTED_LANGUAGES, type Language } from "../../../lib/i18n/locales.js
 import { getDictionary, type Dictionary } from "../../../lib/i18n/getDictionary.js";
 import { listAccounts } from "../../../lib/services/accountsService.js";
 import { getSettings } from "../../../lib/services/settingsService.js";
-import { getImport, getProposals, listImports } from "../../../lib/services/bankImportService.js";
+import { getImport, getProposals, listImports, getMonthlySummary } from "../../../lib/services/bankImportService.js";
+import { MonthlySummaryCard } from "../../../components/import/MonthlySummaryCard.js";
 import { getIncomeCategoryOptions } from "../../../lib/settings/typeOptions.js";
 import { EXPENSE_CATEGORIES } from "../../../domain/expenses/expense.js";
-import { formatDate, formatMoney } from "../../../lib/format.js";
+import { formatDate, formatMoney, formatMonthYear } from "../../../lib/format.js";
 import { Money } from "../../../engine/money/money.js";
 import { merchantKey, displayLabel } from "../../../engine/bankImport/merchant.js";
 import { type Proposal } from "../../../engine/bankImport/recurrence.js";
@@ -71,6 +72,13 @@ export default async function ImportPage({
   const defaultAccount = accounts.find((a) => a.isDefault) ?? accounts[0];
 
   const categoryLabel = (c: string) => (t.categories as Record<string, string>)[c] ?? c;
+  const monthly = imports.length > 0 ? await getMonthlySummary(param(sp, "month")) : undefined;
+  const summaryHref = (month: string) => {
+    const q = new URLSearchParams();
+    if (param(sp, "account")) q.set("account", param(sp, "account")!);
+    q.set("month", month);
+    return `?${q.toString()}`;
+  };
   const expenseCategories = EXPENSE_CATEGORIES.map((c) => ({ value: c, label: categoryLabel(c) }));
   const incomeCategories = getIncomeCategoryOptions(settings).map((o) => ({ value: o.value, label: categoryLabel(o.value) }));
   const frequencies: Record<string, string> = {
@@ -136,6 +144,17 @@ export default async function ImportPage({
         </div>
       ) : null}
 
+      {monthly ? (
+        <MonthlySummaryCard
+          view={monthly}
+          labels={t.summary}
+          monthLabel={(m) => formatMonthYear(`${m}-01`, lang)}
+          money={(n) => formatMoney(Money.fromDecimalString(n.toFixed(2), monthly.currency), lang)}
+          categoryLabel={categoryLabel}
+          hrefFor={summaryHref}
+        />
+      ) : null}
+
       <section className="bg-surface-container-lowest border border-outline-variant rounded-sm">
         <form action={boundImport} className="p-6 md:p-8 flex flex-col gap-stack-md">
           <FileDropZone
@@ -195,7 +214,7 @@ export default async function ImportPage({
       ) : null}
 
       {selectedAccount && view && view.transactionCount > 0 ? (
-        <section className="bg-surface-container-lowest border border-outline-variant rounded-sm p-4 md:p-6 flex flex-col gap-stack-md">
+        <section id="proposals" className="bg-surface-container-lowest border border-outline-variant rounded-sm p-4 md:p-6 flex flex-col gap-stack-md">
           <div>
             <h2 className="text-headline-sm text-on-surface">
               {t.proposalsTitle} · {selectedAccount.name}

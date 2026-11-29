@@ -55,7 +55,37 @@
     "monthlySavingsBankHint": "Tatsächlicher Durchschnitt {from} bis {to} ({months} Monate): Eingänge minus Ausgänge der importierten Kontobewegungen. Geld auf Spar- oder Anlagekonten zählt als gespart; Geld auf Ausgabekonten (z. B. Revolut) oder mit unbekanntem Ziel zählt als ausgegeben; Geld zurück vom Sparkonto ist kein Einkommen. In Klammern der Anteil am Durchschnittseinkommen ({income}). Der Plan erwartet {planned}/Monat.",
     "monthlySavingsShare": "{percent}% des Einkommens",
     "monthlySavingsIncome": "Durchschnittseinkommen: {income}/Monat",
-    "monthlySavingsChange": "{arrow} {amount} ggü. dem Durchschnitt bis {to}"
+    "monthlySavingsChange": "{arrow} {amount} ggü. dem Durchschnitt bis {to}",
+    "goals": {
+      "title": "Ziele",
+      "help": "Ziele für Liquidität, Nettovermögen oder Schulden. Das erwartete Datum nutzt dein tatsächliches Tempo: die durchschnittliche Ersparnis aus den importierten Bewegungen und die Tilgung deiner Raten.",
+      "empty": "Noch keine Ziele.",
+      "name": "Ziel",
+      "kind": "Art",
+      "kinds": {
+        "liquidity": "Liquidität haben",
+        "net_worth": "Nettovermögen",
+        "debt": "Schulden senken auf"
+      },
+      "target": "Betrag",
+      "targetDate": "Bis (optional)",
+      "add": "Ziel hinzufügen",
+      "delete": "Löschen",
+      "reached": "Erreicht.",
+      "remaining": "Noch {amount}",
+      "onTrack": "Im Plan",
+      "offTrack": "Im Verzug",
+      "expected": "erwartet ≈ {month} bei {pace}/Monat",
+      "noPace": "kein Tempo, um es zu erreichen (die tatsächliche Ersparnis bewegt diesen Wert nicht)",
+      "required": "braucht {amount}/Monat bis {date}",
+      "pastDate": "{date} ist vorbei",
+      "errors": {
+        "name": "Gib dem Ziel einen Namen.",
+        "kind": "Wähle die Art.",
+        "target": "Ungültiger Betrag.",
+        "date": "Ungültiges Datum."
+      }
+    }
   },
   "accounts": {
     "title": "Einkommen und Salden",
@@ -673,7 +703,7 @@
     "title": "Bankimport",
     "subtitle": "Importiere die Umsätze deiner Bank (CSV), um den Kontostand zu aktualisieren und Vorschläge für wiederkehrende Einnahmen, Ausgaben und Überweisungen aus deinem echten Verlauf zu erhalten.",
     "dropHint": "Kontoauszugsdatei wählen",
-    "supportedBanks": "Unterstützt: Caixa Geral de Depósitos (CSV-Export „Consultar saldos e movimentos“).",
+    "supportedBanks": "Unterstützt: Caixa Geral de Depósitos (CSV-Export „Consultar saldos e movimentos“) und Revolut (Kontoauszug als CSV).",
     "accountLabel": "Konto",
     "accountAuto": "Automatisch (verknüpftes Konto, sonst {name})",
     "updateBalance": "Kontostand auf den Schlusssaldo des Auszugs setzen",
@@ -768,12 +798,31 @@
       "bonus": "Bonus",
       "pension": "Rente",
       "freelance": "Selbstständig",
-      "investment": "Kapitalerträge"
+      "investment": "Kapitalerträge",
+      "transfer_out": "Überweisungen auf Ausgabekonten"
     },
     "dropOr": "oder hierher ziehen",
     "dropHere": "Datei hier ablegen",
     "fileSelected": "Ausgewählt: {name}",
-    "wrongType": "Diese Datei ist keine {types}-Datei."
+    "wrongType": "Diese Datei ist keine {types}-Datei.",
+    "summary": {
+      "title": "Monatsübersicht {month}",
+      "previous": "Vormonat",
+      "next": "Folgemonat",
+      "income": "Eingänge",
+      "spending": "Ausgaben",
+      "loans": "Raten",
+      "saved": "Zurückgelegt",
+      "net": "Geblieben",
+      "ofIncome": "{percent}% der Eingänge",
+      "usual": "üblich {amount}",
+      "plan": "Plan {amount}",
+      "biggestChanges": "Größte Abweichungen vom Üblichen",
+      "noChanges": "Noch keine Vormonate zum Vergleich.",
+      "pending": "{count} neue wiederkehrende Bewegungen sind noch nicht im Plan.",
+      "review": "Prüfen",
+      "basis": "Aus den importierten Bewegungen. „Üblich“ ist der Durchschnitt der {months} Vormonate. „Zurückgelegt“ ging auf Spar- oder Anlagekonten; Geld auf Ausgabekonten zählt als ausgegeben."
+    }
   },
   "expenseStats": {
     "title": "Überblick wiederkehrende Ausgaben",

@@ -1,5 +1,6 @@
 import { type ParsedStatement, StatementParseError } from "./statement.js";
 import { isCgdStatement, parseCgdStatement } from "./cgdCsv.js";
+import { isRevolutStatement, parseRevolutStatement } from "./revolutCsv.js";
 
 /** A bank's statement format: how to recognise its file and how to read it. */
 export interface StatementFormat {
@@ -10,6 +11,7 @@ export interface StatementFormat {
 
 export const STATEMENT_FORMATS: readonly StatementFormat[] = [
   { bank: "cgd", detect: isCgdStatement, parse: parseCgdStatement },
+  { bank: "revolut", detect: isRevolutStatement, parse: parseRevolutStatement },
 ];
 
 /** Picks the first format that recognises `text` and parses it. */

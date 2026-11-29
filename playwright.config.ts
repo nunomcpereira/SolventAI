@@ -19,6 +19,7 @@ export default defineConfig({
     timeout: 180_000,
     env: {
       NEXT_DIST_DIR: ".next-e2e",
+      NEXT_TSCONFIG: "tsconfig.e2e.json",
       SOLVENT_DB_PATH: "./data/e2e-test.db",
       // Never fall back to a real payslip folder from .env.local in tests.
       SOLVENT_PAYSLIP_FOLDER: "",

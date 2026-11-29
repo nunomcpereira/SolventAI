@@ -55,7 +55,37 @@
     "monthlySavingsBankHint": "Média real de {from} a {to} ({months} meses): entradas menos saídas nos movimentos bancários importados. O que foi para poupança ou investimentos conta como poupado; o que foi para contas de gastar (p.ex. Revolut) ou transferências sem destino conhecido contam como gasto; o dinheiro que volta da poupança não conta como rendimento. Entre parênteses, a % do rendimento médio desses meses ({income}). O plano prevê {planned}/mês.",
     "monthlySavingsShare": "{percent}% do rendimento",
     "monthlySavingsIncome": "Rendimento médio: {income}/mês",
-    "monthlySavingsChange": "{arrow} {amount} face à média até {to}"
+    "monthlySavingsChange": "{arrow} {amount} face à média até {to}",
+    "goals": {
+      "title": "Objetivos",
+      "help": "Metas de liquidez, património líquido ou dívida. A data prevista usa o teu ritmo real: a poupança média dos movimentos importados e o capital que as prestações abatem.",
+      "empty": "Ainda não tens objetivos.",
+      "name": "Objetivo",
+      "kind": "Tipo",
+      "kinds": {
+        "liquidity": "Ter liquidez",
+        "net_worth": "Património líquido",
+        "debt": "Baixar dívida para"
+      },
+      "target": "Valor",
+      "targetDate": "Até (opcional)",
+      "add": "Adicionar objetivo",
+      "delete": "Apagar",
+      "reached": "Atingido.",
+      "remaining": "Faltam {amount}",
+      "onTrack": "No caminho",
+      "offTrack": "Atrasado",
+      "expected": "previsto ≈ {month} a {pace}/mês",
+      "noPace": "sem ritmo para chegar lá (a poupança real não sobe este valor)",
+      "required": "precisas de {amount}/mês até {date}",
+      "pastDate": "a data {date} já passou",
+      "errors": {
+        "name": "Dá um nome ao objetivo.",
+        "kind": "Escolhe o tipo.",
+        "target": "Valor inválido.",
+        "date": "Data inválida."
+      }
+    }
   },
   "accounts": {
     "title": "Rendimentos e saldos",
@@ -673,7 +703,7 @@
     "title": "Importar movimentos",
     "subtitle": "Importa os movimentos do banco (CSV) para atualizar o saldo e receber propostas de receitas, despesas e transferências recorrentes, com base no teu histórico real.",
     "dropHint": "Escolhe o ficheiro de movimentos",
-    "supportedBanks": "Suportado: Caixa Geral de Depósitos (exportação CSV de “Consultar saldos e movimentos”).",
+    "supportedBanks": "Suportado: Caixa Geral de Depósitos (exportação CSV de “Consultar saldos e movimentos”) e Revolut (extrato de conta em CSV).",
     "accountLabel": "Conta",
     "accountAuto": "Automática (conta associada, senão {name})",
     "updateBalance": "Atualizar o saldo da conta com o saldo final do extrato",
@@ -768,12 +798,31 @@
       "bonus": "Prémio",
       "pension": "Pensão",
       "freelance": "Trabalho independente",
-      "investment": "Investimentos"
+      "investment": "Investimentos",
+      "transfer_out": "Transferências para contas de gastar"
     },
     "dropOr": "ou arrasta-o para aqui",
     "dropHere": "Larga o ficheiro aqui",
     "fileSelected": "Escolhido: {name}",
-    "wrongType": "Esse ficheiro não é {types}."
+    "wrongType": "Esse ficheiro não é {types}.",
+    "summary": {
+      "title": "Resumo de {month}",
+      "previous": "Mês anterior",
+      "next": "Mês seguinte",
+      "income": "Entradas",
+      "spending": "Gastos",
+      "loans": "Prestações",
+      "saved": "Posto de parte",
+      "net": "Ficou",
+      "ofIncome": "{percent}% das entradas",
+      "usual": "habitual {amount}",
+      "plan": "plano {amount}",
+      "biggestChanges": "O que mais mudou face ao habitual",
+      "noChanges": "Ainda não há meses anteriores para comparar.",
+      "pending": "{count} movimentos recorrentes novos ainda não estão no plano.",
+      "review": "Rever",
+      "basis": "Dos movimentos importados. \"Habitual\" é a média dos {months} meses anteriores. \"Posto de parte\" é o que foi para poupança ou investimentos; o que foi para contas de gastar conta como gasto."
+    }
   },
   "expenseStats": {
     "title": "Resumo das despesas recorrentes",
