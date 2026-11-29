@@ -1,5 +1,5 @@
 import { type Database } from "../client.js";
-import { type Asset, type AssetKind, ASSET_KINDS } from "../../../engine/assets/assetValue.js";
+import { type Asset, type AssetEstimate, type AssetKind, ASSET_KINDS } from "../../../engine/assets/assetValue.js";
 import { IsoDate } from "../../../engine/dates/isoDate.js";
 import { Money } from "../../../engine/money/money.js";
 
@@ -12,6 +12,21 @@ interface AssetRow {
   valued_at: string;
   annual_change_rate: string;
   acquired_on: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  municipality: string | null;
+  area_m2: number | null;
+  estimate_json: string | null;
+}
+
+function parseEstimate(json: string | null): AssetEstimate | undefined {
+  if (!json) return undefined;
+  try {
+    const e = JSON.parse(json) as AssetEstimate;
+    return typeof e.pricePerM2 === "number" && typeof e.value === "number" ? e : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function rowToAsset(row: AssetRow): Asset {
@@ -23,6 +38,10 @@ function rowToAsset(row: AssetRow): Asset {
     valuedAt: IsoDate.fromString(row.valued_at),
     annualChangeRate: Number(row.annual_change_rate),
     ...(row.acquired_on ? { acquiredOn: IsoDate.fromString(row.acquired_on) } : {}),
+    ...(row.latitude !== null && row.longitude !== null ? { location: { latitude: row.latitude, longitude: row.longitude } } : {}),
+    ...(row.municipality ? { municipality: row.municipality } : {}),
+    ...(row.area_m2 !== null ? { areaM2: row.area_m2 } : {}),
+    ...(parseEstimate(row.estimate_json) ? { lastEstimate: parseEstimate(row.estimate_json)! } : {}),
   };
 }
 
@@ -32,14 +51,21 @@ export function createSqliteAssetRepository(db: Database) {
       const rows = db.prepare("SELECT * FROM assets ORDER BY name, id").all() as unknown as AssetRow[];
       return rows.map(rowToAsset);
     },
+    find(id: string): Asset | undefined {
+      const row = db.prepare("SELECT * FROM assets WHERE id = ?").get(id) as AssetRow | undefined;
+      return row ? rowToAsset(row) : undefined;
+    },
     save(asset: Asset): void {
       db.prepare(
-        `INSERT INTO assets (id, name, kind, value_minor_units, currency, valued_at, annual_change_rate, acquired_on)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO assets (id, name, kind, value_minor_units, currency, valued_at, annual_change_rate, acquired_on,
+           latitude, longitude, municipality, area_m2, estimate_json)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET
            name = excluded.name, kind = excluded.kind, value_minor_units = excluded.value_minor_units,
            currency = excluded.currency, valued_at = excluded.valued_at,
-           annual_change_rate = excluded.annual_change_rate, acquired_on = excluded.acquired_on`,
+           annual_change_rate = excluded.annual_change_rate, acquired_on = excluded.acquired_on,
+           latitude = excluded.latitude, longitude = excluded.longitude, municipality = excluded.municipality,
+           area_m2 = excluded.area_m2, estimate_json = excluded.estimate_json`,
       ).run(
         asset.id,
         asset.name,
@@ -49,6 +75,11 @@ export function createSqliteAssetRepository(db: Database) {
         asset.valuedAt.toString(),
         String(asset.annualChangeRate),
         asset.acquiredOn?.toString() ?? null,
+        asset.location?.latitude ?? null,
+        asset.location?.longitude ?? null,
+        asset.municipality ?? null,
+        asset.areaM2 ?? null,
+        asset.lastEstimate ? JSON.stringify(asset.lastEstimate) : null,
       );
     },
     delete(id: string): void {

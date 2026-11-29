@@ -382,4 +382,15 @@ export const MIGRATIONS: Migration[] = [
       );
     `,
   },
+  {
+    // Where a property is (map point and municipality), its area, and its last market estimate.
+    id: "0023_asset_location",
+    sql: `
+      ALTER TABLE assets ADD COLUMN latitude REAL;
+      ALTER TABLE assets ADD COLUMN longitude REAL;
+      ALTER TABLE assets ADD COLUMN municipality TEXT;
+      ALTER TABLE assets ADD COLUMN area_m2 REAL;
+      ALTER TABLE assets ADD COLUMN estimate_json TEXT;
+    `,
+  },
 ];

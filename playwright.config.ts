@@ -22,6 +22,8 @@ export default defineConfig({
       SOLVENT_DB_PATH: "./data/e2e-test.db",
       // Never fall back to a real payslip folder from .env.local in tests.
       SOLVENT_PAYSLIP_FOLDER: "",
+      // Never call the real INE from tests: this address refuses connections.
+      SOLVENT_INE_URL: "http://127.0.0.1:9/ine",
     },
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],

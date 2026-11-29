@@ -130,7 +130,34 @@
       "name": "Gib einen Namen ein.",
       "value": "Ungültiger Wert.",
       "date": "Ungültiges Datum.",
-      "rate": "Ungültige jährliche Änderung (z. B. 3 oder -15)."
+      "rate": "Ungültige jährliche Änderung (z. B. 3 oder -15).",
+      "location": "Ungültiger Kartenpunkt.",
+      "area": "Ungültige Fläche."
+    },
+    "assetArea": "Fläche (m²)",
+    "assetEstimate": "Wert schätzen (INE)",
+    "assetEstimateHint": "Speichert diese Zeile und berechnet den heutigen Wert: Median-Verkaufspreis pro m² in der Gemeinde (INE, letzte 12 Monate) × Fläche.",
+    "assetEstimateNote": "INE-Schätzung ({period}, {place}): {price}/m² × {area} m² = {value}, am {date}.",
+    "assetEstimateResults": {
+      "ok": "Wert mit der INE-Schätzung aktualisiert.",
+      "no_municipality": "Gib die Gemeinde an (oder markiere den Punkt auf der Karte).",
+      "no_area": "Gib die Fläche in m² an.",
+      "unavailable": "INE hat nicht geantwortet. Versuche es später.",
+      "no_data": "INE hat keinen m²-Preis für diese Gemeinde. Prüfe den Namen.",
+      "not_found": "Vermögenswert nicht gefunden."
+    },
+    "assetMap": {
+      "showMap": "Auf Karte markieren",
+      "hideMap": "Karte schließen",
+      "municipality": "Gemeinde",
+      "searchAddress": "Adresse suchen…",
+      "search": "Suchen",
+      "notFound": "Adresse nicht gefunden.",
+      "clickHint": "Klicke auf die Karte, um die Immobilie zu markieren; die Gemeinde wird ausgefüllt.",
+      "point": "Punkt",
+      "noPoint": "kein Punkt",
+      "clearPoint": "Punkt entfernen",
+      "osmNotice": "Karte und Suche von OpenStreetMap: Punkt und gesuchte Adresse werden dorthin gesendet."
     }
   },
   "loans": {

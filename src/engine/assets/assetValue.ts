@@ -21,6 +21,26 @@ export interface Asset {
   annualChangeRate: number;
   /** Date it was bought — worth nothing before it. */
   acquiredOn?: IsoDate;
+  /** Map point (WGS84). */
+  location?: { latitude: number; longitude: number };
+  /** Municipality (concelho), for the official price per m². */
+  municipality?: string;
+  areaM2?: number;
+  /** The last market estimate, kept to show where the value came from. */
+  lastEstimate?: AssetEstimate;
+}
+
+export interface AssetEstimate {
+  source: "INE";
+  pricePerM2: number;
+  /** Period of the figure as the source names it. */
+  period: string;
+  place: string;
+  areaM2: number;
+  /** Estimated value, in the asset's currency (whole units). */
+  value: number;
+  /** ISO date it was estimated on. */
+  estimatedOn: string;
 }
 
 function monthsBetween(from: IsoDate, to: IsoDate): number {

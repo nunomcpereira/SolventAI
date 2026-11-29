@@ -130,7 +130,34 @@
       "name": "Indica un nombre.",
       "value": "Valor no válido.",
       "date": "Fecha no válida.",
-      "rate": "Variación anual no válida (p. ej. 3 o -15)."
+      "rate": "Variación anual no válida (p. ej. 3 o -15).",
+      "location": "Punto del mapa no válido.",
+      "area": "Superficie no válida."
+    },
+    "assetArea": "Superficie (m²)",
+    "assetEstimate": "Estimar valor (INE)",
+    "assetEstimateHint": "Guarda esta fila y calcula el valor de hoy: €/m² mediano de las ventas en el municipio (INE, últimos 12 meses) × superficie.",
+    "assetEstimateNote": "Estimación INE ({period}, {place}): {price}/m² × {area} m² = {value}, el {date}.",
+    "assetEstimateResults": {
+      "ok": "Valor actualizado con la estimación del INE.",
+      "no_municipality": "Indica el municipio (o marca el punto en el mapa) para estimar.",
+      "no_area": "Indica la superficie en m² para estimar.",
+      "unavailable": "El INE no respondió. Inténtalo más tarde.",
+      "no_data": "El INE no tiene el €/m² de ese municipio. Revisa el nombre.",
+      "not_found": "Activo no encontrado."
+    },
+    "assetMap": {
+      "showMap": "Marcar en el mapa",
+      "hideMap": "Cerrar mapa",
+      "municipality": "Municipio",
+      "searchAddress": "Buscar dirección…",
+      "search": "Buscar",
+      "notFound": "Dirección no encontrada.",
+      "clickHint": "Haz clic en el mapa para marcar el inmueble; el municipio se rellena solo.",
+      "point": "Punto",
+      "noPoint": "sin punto",
+      "clearPoint": "Quitar punto",
+      "osmNotice": "Mapa y búsqueda de OpenStreetMap: el punto y la dirección buscada se envían allí."
     }
   },
   "loans": {

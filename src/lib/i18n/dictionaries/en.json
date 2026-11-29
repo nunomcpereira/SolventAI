@@ -130,7 +130,34 @@
       "name": "Enter a name.",
       "value": "Invalid value.",
       "date": "Invalid date.",
-      "rate": "Invalid yearly change (e.g. 3 or -15)."
+      "rate": "Invalid yearly change (e.g. 3 or -15).",
+      "location": "Invalid map point.",
+      "area": "Invalid area."
+    },
+    "assetArea": "Area (m²)",
+    "assetEstimate": "Estimate value (INE)",
+    "assetEstimateHint": "Saves this row and works out today's value: the municipality's median sale price per m² (INE, last 12 months) × area.",
+    "assetEstimateNote": "INE estimate ({period}, {place}): {price}/m² × {area} m² = {value}, on {date}.",
+    "assetEstimateResults": {
+      "ok": "Value updated with INE's estimate.",
+      "no_municipality": "Enter the municipality (or mark the point on the map) to estimate.",
+      "no_area": "Enter the area in m² to estimate.",
+      "unavailable": "INE didn't answer. Try again later.",
+      "no_data": "INE has no price per m² for that municipality. Check its name.",
+      "not_found": "Asset not found."
+    },
+    "assetMap": {
+      "showMap": "Mark on map",
+      "hideMap": "Close map",
+      "municipality": "Municipality",
+      "searchAddress": "Search address…",
+      "search": "Search",
+      "notFound": "Address not found.",
+      "clickHint": "Click the map to mark the property; the municipality fills in.",
+      "point": "Point",
+      "noPoint": "no point",
+      "clearPoint": "Remove point",
+      "osmNotice": "Map and search by OpenStreetMap: the point and the searched address are sent there."
     }
   },
   "loans": {

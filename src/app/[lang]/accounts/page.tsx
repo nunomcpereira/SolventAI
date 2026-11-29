@@ -22,6 +22,7 @@ import { AssetsCard, type AssetRow } from "../../../components/accounts/AssetsCa
 import { listAssets, assetsValuer } from "../../../lib/services/assetsService.js";
 import { assetValueAt } from "../../../engine/assets/assetValue.js";
 import { IsoDate } from "../../../engine/dates/isoDate.js";
+import { Money } from "../../../engine/money/money.js";
 import { LiveRefresh } from "../../../components/ui/LiveRefresh.js";
 import { InlineRecurringItemRow } from "../../../components/ui/InlineRecurringItemRow.js";
 import {
@@ -35,6 +36,7 @@ import {
   setDefaultAccountAction,
   saveAssetAction,
   deleteAssetAction,
+  estimateAssetAction,
   createRecurringTransferAction,
   updateRecurringTransferAction,
   deleteRecurringTransferAction,
@@ -49,10 +51,10 @@ export default async function AccountsPage({
   searchParams,
 }: {
   params: Promise<{ lang: string }>;
-  searchParams: Promise<{ assetError?: string }>;
+  searchParams: Promise<{ assetError?: string; assetEstimate?: string }>;
 }) {
   const { lang } = await params;
-  const { assetError } = await searchParams;
+  const { assetError, assetEstimate } = await searchParams;
   if (!isSupportedLanguage(lang)) notFound();
   const dict = getDictionary(lang);
   const [accounts, settings, incomes, transfers, today, assets] = await Promise.all([
@@ -140,9 +142,28 @@ export default async function AccountsPage({
     annualChangePercent: String(+(a.annualChangeRate * 100).toFixed(4)),
     ...(a.acquiredOn ? { acquiredOn: a.acquiredOn.toString() } : {}),
     valueToday: formatMoney(assetValueAt(a, todayDate), lang),
+    ...(a.location ? { latitude: a.location.latitude, longitude: a.location.longitude } : {}),
+    ...(a.municipality ? { municipality: a.municipality } : {}),
+    ...(a.areaM2 !== undefined ? { areaM2: String(a.areaM2) } : {}),
+    ...(a.lastEstimate
+      ? {
+          estimateNote: dict.accounts.assetEstimateNote
+            .replace("{period}", a.lastEstimate.period)
+            .replace("{place}", a.lastEstimate.place)
+            .replace("{price}", formatMoney(Money.fromDecimalString(a.lastEstimate.pricePerM2.toFixed(2), a.value.currency), lang))
+            .replace("{area}", String(a.lastEstimate.areaM2))
+            .replace("{value}", formatMoney(Money.fromDecimalString(String(a.lastEstimate.value), a.value.currency), lang))
+            .replace("{date}", formatDate(a.lastEstimate.estimatedOn, lang)),
+        }
+      : {}),
   }));
+  const estimateCodes = ["ok", "no_municipality", "no_area", "unavailable", "no_data", "not_found"] as const;
+  const estimateCode = estimateCodes.find((c) => c === assetEstimate);
+  const estimateNotice = estimateCode ? { text: dict.accounts.assetEstimateResults[estimateCode], ok: estimateCode === "ok" } : undefined;
   const assetErrorText =
-    assetError === "name" || assetError === "value" || assetError === "date" || assetError === "rate" ? dict.accounts.assetErrors[assetError] : undefined;
+    assetError === "name" || assetError === "value" || assetError === "date" || assetError === "rate" || assetError === "location" || assetError === "area"
+      ? dict.accounts.assetErrors[assetError]
+      : undefined;
 
   return (
     <div className="flex flex-col gap-stack-lg w-full">
@@ -502,6 +523,7 @@ export default async function AccountsPage({
         today={today}
         saveAction={saveAssetAction.bind(null, lang)}
         deleteAction={deleteAssetAction.bind(null, lang)}
+        estimateAction={estimateAssetAction.bind(null, lang)}
         labels={{
           title: dict.accounts.assetsTitle,
           help: dict.accounts.assetsHelp,
@@ -519,6 +541,11 @@ export default async function AccountsPage({
           save: dict.accounts.save,
           delete: dict.accounts.delete,
           empty: dict.accounts.noAssets,
+          area: dict.accounts.assetArea,
+          estimate: dict.accounts.assetEstimate,
+          estimateHint: dict.accounts.assetEstimateHint,
+          map: dict.accounts.assetMap,
+          ...(estimateNotice ? { estimateNotice } : {}),
           ...(assetErrorText ? { error: assetErrorText } : {}),
         }}
       />

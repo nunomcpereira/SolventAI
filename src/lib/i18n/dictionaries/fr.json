@@ -130,7 +130,34 @@
       "name": "Indiquez un nom.",
       "value": "Valeur invalide.",
       "date": "Date invalide.",
-      "rate": "Variation annuelle invalide (ex. 3 ou -15)."
+      "rate": "Variation annuelle invalide (ex. 3 ou -15).",
+      "location": "Point de carte invalide.",
+      "area": "Surface invalide."
+    },
+    "assetArea": "Surface (m²)",
+    "assetEstimate": "Estimer la valeur (INE)",
+    "assetEstimateHint": "Enregistre cette ligne et calcule la valeur du jour : prix médian au m² des ventes dans la commune (INE, 12 derniers mois) × surface.",
+    "assetEstimateNote": "Estimation INE ({period}, {place}) : {price}/m² × {area} m² = {value}, le {date}.",
+    "assetEstimateResults": {
+      "ok": "Valeur mise à jour avec l'estimation de l'INE.",
+      "no_municipality": "Indiquez la commune (ou marquez le point sur la carte) pour estimer.",
+      "no_area": "Indiquez la surface en m² pour estimer.",
+      "unavailable": "L'INE n'a pas répondu. Réessayez plus tard.",
+      "no_data": "L'INE n'a pas de prix au m² pour cette commune. Vérifiez le nom.",
+      "not_found": "Actif introuvable."
+    },
+    "assetMap": {
+      "showMap": "Marquer sur la carte",
+      "hideMap": "Fermer la carte",
+      "municipality": "Commune",
+      "searchAddress": "Chercher une adresse…",
+      "search": "Chercher",
+      "notFound": "Adresse introuvable.",
+      "clickHint": "Cliquez sur la carte pour marquer le bien ; la commune se remplit seule.",
+      "point": "Point",
+      "noPoint": "aucun point",
+      "clearPoint": "Retirer le point",
+      "osmNotice": "Carte et recherche d'OpenStreetMap : le point et l'adresse cherchée y sont envoyés."
     }
   },
   "loans": {

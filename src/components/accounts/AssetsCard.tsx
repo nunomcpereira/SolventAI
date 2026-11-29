@@ -1,3 +1,5 @@
+import { AssetMapPicker, type AssetMapPickerLabels } from "./AssetMapPicker.js";
+
 /**
  * Things owned outside the bank accounts (home, apartment, car) with their value on a
  * date and a yearly change, for net worth. Each row is its own form: edit in place, save
@@ -14,6 +16,12 @@ export interface AssetRow {
   acquiredOn?: string;
   /** Formatted value today. */
   valueToday: string;
+  latitude?: number;
+  longitude?: number;
+  municipality?: string;
+  areaM2?: string;
+  /** Where the last market estimate came from, already worded. */
+  estimateNote?: string;
 }
 
 export interface AssetsCardLabels {
@@ -33,7 +41,13 @@ export interface AssetsCardLabels {
   save: string;
   delete: string;
   empty: string;
+  area: string;
+  estimate: string;
+  estimateHint: string;
+  map: AssetMapPickerLabels;
   error?: string;
+  /** Outcome of the last estimate (success or why it failed). */
+  estimateNotice?: { text: string; ok: boolean };
 }
 
 const input = "border border-outline-variant rounded-lg px-2 py-1.5 text-body-sm bg-surface-container-lowest focus:outline-none focus:border-primary w-full min-w-0";
@@ -71,6 +85,16 @@ function Fields({ row, labels, defaultCurrency, today }: { row?: AssetRow; label
         {labels.acquiredOn}
         <input type="date" name="acquiredOn" defaultValue={row?.acquiredOn ?? ""} className={input} />
       </label>
+      <label className="flex flex-col gap-1 eyebrow">
+        {labels.area}
+        <input name="areaM2" inputMode="decimal" defaultValue={row?.areaM2 ?? ""} className={input} />
+      </label>
+      <AssetMapPicker
+        {...(row?.latitude !== undefined ? { latitude: row.latitude } : {})}
+        {...(row?.longitude !== undefined ? { longitude: row.longitude } : {})}
+        {...(row?.municipality ? { municipality: row.municipality } : {})}
+        labels={labels.map}
+      />
       <input type="hidden" name="assetCurrency" value={row?.currency ?? defaultCurrency} />
     </>
   );
@@ -84,6 +108,7 @@ export function AssetsCard({
   today,
   saveAction,
   deleteAction,
+  estimateAction,
 }: {
   rows: AssetRow[];
   total?: string;
@@ -92,6 +117,7 @@ export function AssetsCard({
   today: string;
   saveAction: (formData: FormData) => Promise<void>;
   deleteAction: (formData: FormData) => Promise<void>;
+  estimateAction: (formData: FormData) => Promise<void>;
 }) {
   return (
     <div id="assets" className="bg-surface-container-lowest border border-outline-variant rounded-sm p-4 md:p-6" data-testid="assets-card">
@@ -105,6 +131,11 @@ export function AssetsCard({
       </div>
       <p className="text-body-md text-on-surface-variant mt-1 mb-stack-md">{labels.help}</p>
       {labels.error ? <p className="text-label-md text-status-danger mb-3">{labels.error}</p> : null}
+      {labels.estimateNotice ? (
+        <p className={`text-label-md mb-3 ${labels.estimateNotice.ok ? "text-status-healthy" : "text-status-danger"}`} data-testid="asset-estimate-notice">
+          {labels.estimateNotice.text}
+        </p>
+      ) : null}
       {rows.length === 0 ? <p className="text-body-md text-on-surface-variant mb-stack-md">{labels.empty}</p> : null}
       <div className="flex flex-col gap-3">
         {rows.map((row) => (
@@ -114,8 +145,12 @@ export function AssetsCard({
             <div className="flex flex-col gap-1 col-span-2 md:col-span-8 md:flex-row md:items-center md:justify-between">
               <span className="text-body-sm text-on-surface-variant">
                 {labels.valueToday}: <span className="text-on-surface font-medium">{row.valueToday}</span>
+                {row.estimateNote ? <span className="block text-label-sm">{row.estimateNote}</span> : null}
               </span>
-              <span className="flex gap-3">
+              <span className="flex flex-wrap gap-3 items-center">
+                <button type="submit" formAction={estimateAction} className="text-label-sm text-primary" title={labels.estimateHint}>
+                  {labels.estimate}
+                </button>
                 <button type="submit" className="text-label-sm text-primary">
                   {labels.save}
                 </button>

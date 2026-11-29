@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { createAsset, updateAsset, deleteAsset, AssetInputError, type AssetInput } from "../../../lib/services/assetsService.js";
+import { createAsset, updateAsset, deleteAsset, estimateAssetValue, AssetInputError, AssetEstimateError, type AssetInput } from "../../../lib/services/assetsService.js";
+import { appTodayIso } from "../../../lib/services/db.js";
 import { createAccount, listAccounts, updateAccountBalance, deleteAccount, renameAccount, setDefaultAccount } from "../../../lib/services/accountsService.js";
 import { type IncomeCategory } from "../../../domain/income/income.js";
 import { createRecurringIncome, updateRecurringIncome, deleteRecurringIncome } from "../../../lib/services/recurringItemsService.js";
@@ -153,6 +154,10 @@ function assetInputFrom(formData: FormData): AssetInput {
     valuedAt: String(formData.get("valuedAt") ?? ""),
     annualChangePercent: String(formData.get("annualChangePercent") ?? "0"),
     ...(acquiredOn ? { acquiredOn } : {}),
+    latitude: String(formData.get("latitude") ?? ""),
+    longitude: String(formData.get("longitude") ?? ""),
+    municipality: String(formData.get("municipality") ?? ""),
+    areaM2: String(formData.get("areaM2") ?? ""),
   };
 }
 
@@ -174,4 +179,21 @@ export async function deleteAssetAction(lang: string, formData: FormData): Promi
   if (!id) return;
   await deleteAsset(id);
   revalidateAccountDependents(lang);
+}
+
+/** Saves the row as edited, then estimates its market value from INE; the outcome comes back as ?assetEstimate=. */
+export async function estimateAssetAction(lang: string, formData: FormData): Promise<void> {
+  const id = String(formData.get("assetId") ?? "");
+  if (!id) return;
+  let outcome = "ok";
+  try {
+    await updateAsset(id, assetInputFrom(formData));
+    await estimateAssetValue(id, await appTodayIso());
+  } catch (error) {
+    if (error instanceof AssetInputError) redirect(`/${lang}/accounts?assetError=${error.code}#assets`);
+    if (!(error instanceof AssetEstimateError)) throw error;
+    outcome = error.code;
+  }
+  revalidateAccountDependents(lang);
+  redirect(`/${lang}/accounts?assetEstimate=${outcome}#assets`);
 }

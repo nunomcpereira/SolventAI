@@ -130,7 +130,34 @@
       "name": "Indica um nome.",
       "value": "Valor inválido.",
       "date": "Data inválida.",
-      "rate": "Variação anual inválida (p.ex. 3 ou -15)."
+      "rate": "Variação anual inválida (p.ex. 3 ou -15).",
+      "location": "Ponto no mapa inválido.",
+      "area": "Área inválida."
+    },
+    "assetArea": "Área (m²)",
+    "assetEstimate": "Estimar valor (INE)",
+    "assetEstimateHint": "Grava esta linha e calcula o valor de hoje: €/m² mediano das vendas no concelho (INE, últimos 12 meses) × área.",
+    "assetEstimateNote": "Estimativa INE ({period}, {place}): {price}/m² × {area} m² = {value}, em {date}.",
+    "assetEstimateResults": {
+      "ok": "Valor atualizado com a estimativa do INE.",
+      "no_municipality": "Indica o concelho (ou marca o ponto no mapa) para estimar.",
+      "no_area": "Indica a área em m² para estimar.",
+      "unavailable": "O INE não respondeu. Tenta mais tarde.",
+      "no_data": "O INE não tem o €/m² para esse concelho. Confirma o nome do concelho.",
+      "not_found": "Ativo não encontrado."
+    },
+    "assetMap": {
+      "showMap": "Marcar no mapa",
+      "hideMap": "Fechar mapa",
+      "municipality": "Concelho",
+      "searchAddress": "Procurar morada…",
+      "search": "Procurar",
+      "notFound": "Morada não encontrada.",
+      "clickHint": "Clica no mapa para marcar o imóvel; o concelho é preenchido sozinho.",
+      "point": "Ponto",
+      "noPoint": "sem ponto",
+      "clearPoint": "Tirar ponto",
+      "osmNotice": "Mapa e pesquisa do OpenStreetMap: o ponto e a morada pesquisada são enviados para lá."
     }
   },
   "loans": {

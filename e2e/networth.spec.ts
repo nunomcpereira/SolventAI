@@ -19,6 +19,16 @@ test.describe("Net worth and prepayment effects", () => {
     await expect(row).toHaveCount(1);
     await expect(row.getByText(/Value today/)).toBeVisible();
 
+    // A map point is optional; estimating needs a municipality and an area, and says when INE is away.
+    await row.getByRole("button", { name: "Estimate value (INE)" }).click();
+    await expect(page.getByTestId("asset-estimate-notice")).toHaveText("Enter the municipality (or mark the point on the map) to estimate.");
+    const row2 = page.getByTestId("asset-row").filter({ has: page.locator(`input[value="${name}"]`) });
+    await row2.getByLabel("Municipality").fill("Lisboa");
+    await row2.getByLabel("Area (m²)").fill("90");
+    await row2.getByRole("button", { name: "Estimate value (INE)" }).click();
+    await expect(page.getByTestId("asset-estimate-notice")).toHaveText("INE didn't answer. Try again later.");
+    await expect(page.getByTestId("asset-row").filter({ has: page.locator('input[name="municipality"][value="Lisboa"]') })).toHaveCount(1);
+
     await page.goto("/en/dashboard");
     await expect(page.getByText("Net worth", { exact: true })).toBeVisible();
 
