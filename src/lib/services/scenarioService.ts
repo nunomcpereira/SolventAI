@@ -145,6 +145,11 @@ export function buildEventPayload(eventType: string, input: Record<string, strin
         strategy: input.strategy === "shorten_term" ? "shorten_term" : "reduce_payment",
         ...(input.repeatUntil?.trim() ? { repeatYearlyUntil: IsoDate.fromString(input.repeatUntil.trim()) } : {}),
       };
+    case "account_transfer": {
+      // Between the user's own accounts, same currency: what leaves one arrives in the other.
+      const amount = Money.fromDecimalString(input.amount ?? "0", input.currency ?? "EUR");
+      return { type: "account_transfer", fromAccountId: input.fromAccountId ?? "", toAccountId: input.toAccountId ?? "", amount, creditedAmount: amount };
+    }
     case "rate_change":
       return {
         type: "rate_change",

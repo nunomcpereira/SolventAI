@@ -347,7 +347,8 @@
     "emergencyFundMonths": "{n} months",
     "emergencyFundLine": "Emergency fund ({n} months): {amount}",
     "alertBelowFund": "Liquidity drops below the emergency fund ({amount}) from {from} to {to}; lowest {lowest} in {lowestDate}.",
-    "alertNegativeAccount": "The {account} account goes negative from {from}; lowest {lowest} in {lowestDate}."
+    "alertNegativeAccount": "The {account} account goes negative from {from}; lowest {lowest} in {lowestDate}.",
+    "transferEvent": "Transfer between accounts"
   },
   "settings": {
     "title": "Settings",

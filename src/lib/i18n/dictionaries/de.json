@@ -347,7 +347,8 @@
     "emergencyFundMonths": "{n} Monate",
     "emergencyFundLine": "Notgroschen ({n} Monate): {amount}",
     "alertBelowFund": "Die Liquidität fällt von {from} bis {to} unter den Notgroschen ({amount}); Tiefstwert {lowest} im {lowestDate}.",
-    "alertNegativeAccount": "Das Konto {account} wird ab {from} negativ; Tiefstwert {lowest} im {lowestDate}."
+    "alertNegativeAccount": "Das Konto {account} wird ab {from} negativ; Tiefstwert {lowest} im {lowestDate}.",
+    "transferEvent": "Umbuchung zwischen Konten"
   },
   "settings": {
     "title": "Einstellungen",

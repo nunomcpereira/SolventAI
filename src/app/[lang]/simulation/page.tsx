@@ -41,6 +41,7 @@ interface EventDescriptionContext {
     until: string;
     yearlyUntil: string;
     alsoStopped: string;
+    transfer: string;
   };
 }
 
@@ -81,8 +82,10 @@ function describeEvent(event: SimulationEvent, ctx: EventDescriptionContext): st
       const expense = ctx.expenses.find((e) => e.id === payload.expenseId);
       return `${ctx.labels.expenseChange}: ${formatMoney(payload.newAmount, ctx.lang)} — ${expense?.category ?? payload.expenseId}${untilSuffix(payload.endDate, ctx)}`;
     }
-    case "account_transfer":
-      return `${payload.fromAccountId} → ${payload.toAccountId}: ${formatMoney(payload.amount, ctx.lang)}`;
+    case "account_transfer": {
+      const name = (id: string) => ctx.accounts.find((a) => a.id === id)?.name ?? id;
+      return `${ctx.labels.transfer}: ${formatMoney(payload.amount, ctx.lang)} — ${name(payload.fromAccountId)} → ${name(payload.toAccountId)}`;
+    }
     case "balance_override":
       return `${payload.accountId}: ${formatMoney(payload.newBalance, ctx.lang)}`;
     default: {
@@ -265,6 +268,8 @@ export default async function SimulationPage({
         return dict.simulation.prepayment;
       case "rate_change":
         return dict.simulation.rateChange;
+      case "account_transfer":
+        return dict.simulation.transferEvent;
       default:
         return payload.type;
     }
@@ -287,6 +292,7 @@ export default async function SimulationPage({
       until: dict.simulation.until,
       yearlyUntil: dict.simulation.yearlyUntil,
       alsoStopped: dict.simulation.alsoStopped,
+      transfer: dict.simulation.transferEvent,
     },
   };
   const eventMarkers: ChartEventMarker[] = selected
@@ -715,9 +721,12 @@ export default async function SimulationPage({
                         )}
                       </div>
                       <div className="flex items-center gap-3 shrink-0">
-                        <a href={`?scenarioId=${selected.id}&editEventId=${event.id}`} className="text-label-sm text-primary">
-                          {dict.simulation.edit}
-                        </a>
+                        {/* The event form edits every type except transfers and balance overrides. */}
+                        {event.payload.type !== "account_transfer" && event.payload.type !== "balance_override" ? (
+                          <a href={`?scenarioId=${selected.id}&editEventId=${event.id}`} className="text-label-sm text-primary">
+                            {dict.simulation.edit}
+                          </a>
+                        ) : null}
                         <form action={boundDeleteEvent}>
                           <input type="hidden" name="scenarioId" value={selected.id} />
                           <input type="hidden" name="eventId" value={event.id} />
