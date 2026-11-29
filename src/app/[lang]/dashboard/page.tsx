@@ -18,6 +18,7 @@ import { OriginalDashboard } from "../../../components/original/OriginalDashboar
 import { getTheme } from "../../../lib/themeServer.js";
 import { listAssets, assetsValuer } from "../../../lib/services/assetsService.js";
 import { appTodayIso } from "../../../lib/services/db.js";
+import { getActualMonthlySavings } from "../../../lib/services/bankImportService.js";
 import {
   createDashboardAccountAction,
   createDashboardLoanAction,
@@ -60,9 +61,18 @@ function Figure({
   tone = "default",
   hint,
   className = "",
+  dense = false,
+  sub,
+  trend,
 }: {
   label: string;
   value: string;
+  /** An arrow after the value: up (better) or down (worse). */
+  trend?: "up" | "down";
+  /** Smaller lines under the value, wrapping when needed (never cut off). */
+  sub?: string[];
+  /** Seven figures in a row on wide screens: a smaller size so whole amounts fit. */
+  dense?: boolean;
   tone?: "default" | "emphasis" | "positive" | "negative";
   /** Shown as a tooltip on the label, e.g. how a derived figure is computed. */
   hint?: string;
@@ -81,9 +91,26 @@ function Figure({
       <h4 className="eyebrow" {...(hint ? { title: hint } : {})}>
         {label}
       </h4>
-      <p className={`figure mt-2 text-[18px] sm:text-[22px] xl:text-[19px] min-[1400px]:text-[22px] leading-tight truncate ${toneClass}`} title={value}>
+      <p
+        className={`figure mt-2 text-[18px] sm:text-[22px] leading-tight truncate ${dense ? "xl:text-[16px] min-[1600px]:text-[19px]" : "xl:text-[19px] min-[1400px]:text-[22px]"} ${toneClass}`}
+        title={value}
+      >
         {value}
+        {trend ? (
+          <span
+            className={`ml-1.5 text-[0.7em] align-middle ${trend === "up" ? "text-status-healthy" : "text-status-danger"}`}
+            role="img"
+            aria-label={trend === "up" ? "▲" : "▼"}
+          >
+            {trend === "up" ? "▲" : "▼"}
+          </span>
+        ) : null}
       </p>
+      {sub?.map((line) => (
+        <p key={line} className="text-label-sm text-on-surface-variant mt-1 leading-snug">
+          {line}
+        </p>
+      ))}
     </div>
   );
 }
@@ -184,6 +211,46 @@ export default async function DashboardPage({
   const hasAssets = (await listAssets()).length > 0;
   const assetsToday = hasAssets ? (await assetsValuer(data.currency))(await appTodayIso()) : undefined;
   const netWorth = assetsToday ? balance.add(assetsToday) : undefined;
+
+  // Real monthly savings: the imported bank movements (12 complete months, own-account
+  // transfers left out), or else the trend of the balances entered; with its share of
+  // the average income over the same months.
+  const actualSavings = await getActualMonthlySavings();
+  const planned = data.plannedMonthlySavings ? formatMoney(data.plannedMonthlySavings, lang) : "—";
+  const savingsAmount = actualSavings?.average ?? data.averageMonthlySavings;
+  const savingsShare =
+    actualSavings && actualSavings.averageIncome.isPositive()
+      ? Math.round((Number(actualSavings.average.toDecimalString()) / Number(actualSavings.averageIncome.toDecimalString())) * 100)
+      : undefined;
+  // Up or down vs. the same average one month earlier, as new months are imported.
+  const savingsChange = actualSavings?.previous ? actualSavings.average.sub(actualSavings.previous.average) : undefined;
+  const savingsArrow = savingsChange ? (savingsChange.isPositive() ? "▲" : savingsChange.isNegative() ? "▼" : "") : "";
+  const savingsValue = savingsAmount ? formatMoney(savingsAmount, lang) : "—";
+  const savingsSub =
+    actualSavings && savingsShare !== undefined
+      ? [
+          dict.dashboard.monthlySavingsShare.replace("{percent}", String(savingsShare)),
+          dict.dashboard.monthlySavingsIncome.replace("{income}", formatMoney(actualSavings.averageIncome, lang)),
+          ...(savingsChange && actualSavings.previous
+            ? [
+                dict.dashboard.monthlySavingsChange
+                  .replace("{arrow}", savingsArrow)
+                  .replace("{amount}", `${savingsChange.isNegative() ? "" : "+"}${formatMoney(savingsChange, lang)}`)
+                  .replace("{to}", formatMonthYear(`${actualSavings.previous.to}-01`, lang)),
+              ]
+            : []),
+        ]
+      : undefined;
+  const savingsHint = actualSavings
+    ? dict.dashboard.monthlySavingsBankHint
+        .replace("{from}", formatMonthYear(`${actualSavings.from}-01`, lang))
+        .replace("{to}", formatMonthYear(`${actualSavings.to}-01`, lang))
+        .replace("{months}", String(actualSavings.months))
+        .replace("{income}", formatMoney(actualSavings.averageIncome, lang))
+        .replace("{planned}", planned)
+    : data.averageMonthlySavings
+      ? dict.dashboard.monthlySavingsHint.replace("{planned}", planned)
+      : dict.dashboard.monthlySavingsNone;
   const atStart = effectiveMonthOffset === data.minMonthOffset;
   const atEnd = effectiveMonthOffset === MAX_DASHBOARD_MONTH_OFFSET;
 
@@ -206,25 +273,36 @@ export default async function DashboardPage({
       </header>
 
       {/* Key figures, one ruled band */}
-      <section className={`grid grid-cols-2 ${netWorth ? "xl:grid-cols-6" : "xl:grid-cols-5"} border-b border-outline-variant xl:divide-x divide-outline-variant -mt-4 max-xl:[&>*:nth-child(odd):not(:last-child)]:border-r max-xl:[&>*:nth-child(odd)]:border-outline-variant`}>
-        <Figure label={dict.dashboard.netMonthlyIncome} value={formatMoney(data.netMonthlyIncome, lang)} />
-        <Figure label={dict.dashboard.totalDebtService} value={formatMoney(data.monthlyDebtObligations, lang)} />
-        <Figure label={dict.dashboard.debtOutstanding} value={formatMoney(data.debtOutstanding, lang)} />
-        <Figure label={dict.dashboard.liquidReserve} value={formatMoney(data.totalLiquidity, lang)} tone="emphasis" />
+      <section className={`grid grid-cols-2 ${netWorth ? "xl:grid-cols-7" : "xl:grid-cols-6"} border-b border-outline-variant xl:divide-x divide-outline-variant -mt-4 max-xl:[&>*:nth-child(odd):not(:last-child)]:border-r max-xl:[&>*:nth-child(odd)]:border-outline-variant`}>
+        <Figure dense={Boolean(netWorth)} label={dict.dashboard.netMonthlyIncome} value={formatMoney(data.netMonthlyIncome, lang)} />
+        <Figure dense={Boolean(netWorth)} label={dict.dashboard.totalDebtService} value={formatMoney(data.monthlyDebtObligations, lang)} />
         <Figure
+          dense={Boolean(netWorth)}
+          label={dict.dashboard.monthlySavings}
+          hint={savingsHint}
+          value={savingsValue}
+          {...(savingsArrow ? { trend: savingsChange!.isNegative() ? ("down" as const) : ("up" as const) } : {})}
+          {...(savingsSub ? { sub: savingsSub } : {})}
+          {...(savingsAmount ? { tone: savingsAmount.isNegative() ? ("negative" as const) : ("positive" as const) } : {})}
+        />
+        <Figure dense={Boolean(netWorth)} label={dict.dashboard.debtOutstanding} value={formatMoney(data.debtOutstanding, lang)} />
+        <Figure dense={Boolean(netWorth)} label={dict.dashboard.liquidReserve} value={formatMoney(data.totalLiquidity, lang)} tone="emphasis" />
+        <Figure
+          dense={Boolean(netWorth)}
           label={dict.dashboard.balance}
           hint={dict.dashboard.balanceHint}
           value={formatMoney(balance, lang)}
           tone={balance.isNegative() ? "negative" : "positive"}
-          className={netWorth ? "max-xl:border-t max-xl:border-outline-variant max-xl:!pl-0" : "max-xl:col-span-2 max-xl:border-t max-xl:border-outline-variant max-xl:!pl-0"}
+          className="max-xl:border-t max-xl:border-outline-variant"
         />
         {netWorth && assetsToday ? (
           <Figure
+          dense={Boolean(netWorth)}
             label={dict.dashboard.netWorth}
             hint={dict.dashboard.netWorthHint.replace("{assets}", formatMoney(assetsToday, lang))}
             value={formatMoney(netWorth, lang)}
             tone={netWorth.isNegative() ? "negative" : "positive"}
-            className="max-xl:border-t max-xl:border-outline-variant"
+            className="max-xl:col-span-2 max-xl:border-t max-xl:border-outline-variant max-xl:!pl-0"
           />
         ) : null}
       </section>

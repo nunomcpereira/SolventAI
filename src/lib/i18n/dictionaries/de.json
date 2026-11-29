@@ -43,12 +43,19 @@
     "balanceDriftSubtitle": "Für {account} – die Lücke zwischen Prognose und dem eingegebenen tatsächlichen Kontostand sind Ihre nicht erfassten Ausgaben.",
     "balanceDriftProjected": "Prognostiziert",
     "balanceDriftActual": "Tatsächlich",
-    "savingsTrend": "Spartrend (Ø {amount}/Monat)",
+    "savingsTrend": "Trend der erfassten Kontostände ({amount}/Monat)",
     "balanceDriftAll": "Alle Konten",
     "balanceDriftChooser": "Diagramm anzeigen für",
     "balanceDriftSubtitleAll": "Alle aktiven Konten zusammen – die Lücke zwischen Prognose und den eingegebenen tatsächlichen Kontoständen sind Ihre nicht erfassten Ausgaben. Umbuchungen zwischen eigenen Konten ändern sie nicht.",
     "netWorth": "Nettovermögen",
-    "netWorthHint": "Liquidität + Vermögenswerte ({assets}) − Schulden."
+    "netWorthHint": "Liquidität + Vermögenswerte ({assets}) − Schulden.",
+    "monthlySavings": "Durchschnittliche Monatsersparnis (tatsächlich)",
+    "monthlySavingsHint": "Tatsächlicher Durchschnitt: Trend der erfassten Kontostände. Der Plan erwartet {planned}/Monat.",
+    "monthlySavingsNone": "Importiere Kontobewegungen oder erfasse mindestens zwei Kontostände, um den Durchschnitt zu sehen.",
+    "monthlySavingsBankHint": "Tatsächlicher Durchschnitt {from} bis {to} ({months} Monate): Eingänge minus Ausgänge der importierten Kontobewegungen. Geld auf Spar- oder Anlagekonten zählt als gespart; Geld auf Ausgabekonten (z. B. Revolut) oder mit unbekanntem Ziel zählt als ausgegeben; Geld zurück vom Sparkonto ist kein Einkommen. In Klammern der Anteil am Durchschnittseinkommen ({income}). Der Plan erwartet {planned}/Monat.",
+    "monthlySavingsShare": "{percent}% des Einkommens",
+    "monthlySavingsIncome": "Durchschnittseinkommen: {income}/Monat",
+    "monthlySavingsChange": "{arrow} {amount} ggü. dem Durchschnitt bis {to}"
   },
   "accounts": {
     "title": "Einkommen und Salden",

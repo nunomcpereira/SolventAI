@@ -58,6 +58,8 @@ export interface DashboardData {
   savingsTrend: { date: string; totalLiquidity: string }[];
   /** Average monthly savings behind `savingsTrend`, or undefined when there's no trend. */
   averageMonthlySavings: Money | undefined;
+  /** What the plan saves a month on average: how much liquidity grows over the next 12 months, ÷ 12. */
+  plannedMonthlySavings: Money | undefined;
   monthOffset: number;
   /** Most negative `monthOffset` the timeline can be paged back to — bounded by the
    * earliest active account's creation date (0 when there's no history to replay). */
@@ -216,6 +218,15 @@ export async function getDashboardData(monthOffset = 0): Promise<DashboardData> 
   const windowStartDate = windowMerged[0]?.date ?? horizonStart.toString();
   const windowEndDate = windowMerged[windowMerged.length - 1]?.date ?? horizonStart.toString();
 
+  // The plan's saving: liquidity 12 months from now vs. today, per month.
+  const forwardEnd = forwardProjection[HORIZON_MONTHS - 1];
+  const plannedMonthlySavings = forwardEnd
+    ? Money.fromDecimalString(
+        ((Number(forwardEnd.totalLiquidity) - Number(currentTotalLiquidity.toDecimalString())) / HORIZON_MONTHS).toFixed(2),
+        currency,
+      )
+    : undefined;
+
   const trend = computeSavingsTrend(
     currency,
     historical.actual.map((a) => ({ date: IsoDate.fromString(a.date), balance: Money.fromDecimalString(a.totalLiquidity, currency) })),
@@ -246,6 +257,7 @@ export async function getDashboardData(monthOffset = 0): Promise<DashboardData> 
     actual: historical.actual.filter((a) => a.date >= windowStartDate && a.date <= windowEndDate),
     savingsTrend,
     averageMonthlySavings: trend?.averageMonthlySavings,
+    plannedMonthlySavings,
     projection: windowMerged.map((p, index) => ({
       month: index + 1,
       date: p.date,

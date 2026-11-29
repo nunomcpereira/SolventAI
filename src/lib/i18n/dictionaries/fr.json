@@ -43,12 +43,19 @@
     "balanceDriftSubtitle": "Pour {account} — l'écart entre le solde projeté et le solde réel saisi correspond à vos dépenses non comptabilisées.",
     "balanceDriftProjected": "Projeté",
     "balanceDriftActual": "Réel",
-    "savingsTrend": "Tendance d'épargne (moy. {amount}/mois)",
+    "savingsTrend": "Tendance des soldes saisis ({amount}/mois)",
     "balanceDriftAll": "Tous les comptes",
     "balanceDriftChooser": "Afficher le graphique pour",
     "balanceDriftSubtitleAll": "Tous les comptes actifs ensemble — l'écart entre le solde projeté et les soldes réels saisis correspond à vos dépenses non comptabilisées. Déplacer de l'argent entre vos comptes ne le change pas.",
     "netWorth": "Patrimoine net",
-    "netWorthHint": "Liquidités + actifs ({assets}) − dette."
+    "netWorthHint": "Liquidités + actifs ({assets}) − dette.",
+    "monthlySavings": "Épargne mensuelle moyenne (réelle)",
+    "monthlySavingsHint": "Moyenne réelle : tendance des soldes saisis. Le plan prévoit {planned}/mois.",
+    "monthlySavingsNone": "Importez des mouvements bancaires ou saisissez au moins deux soldes réels pour voir la moyenne réelle.",
+    "monthlySavingsBankHint": "Moyenne réelle de {from} à {to} ({months} mois) : entrées moins sorties dans les mouvements bancaires importés. Ce qui va à l'épargne ou aux placements compte comme épargné ; ce qui va vers des comptes de dépense (ex. Revolut) ou sans destination connue compte comme dépensé ; l'argent qui revient de l'épargne n'est pas un revenu. Entre parenthèses, la part du revenu moyen de ces mois ({income}). Le plan prévoit {planned}/mois.",
+    "monthlySavingsShare": "{percent}% du revenu",
+    "monthlySavingsIncome": "Revenu moyen : {income}/mois",
+    "monthlySavingsChange": "{arrow} {amount} par rapport à la moyenne jusqu'à {to}"
   },
   "accounts": {
     "title": "Revenus et soldes",

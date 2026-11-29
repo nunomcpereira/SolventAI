@@ -9,7 +9,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("./seed.js", () => ({ ensureSeeded: async () => {} }));
 
 import { getDb } from "./db.js";
-import { importStatement, getProposals, applyProposals, dismissProposal, restoreProposal, BankImportError, deleteImport, getActualVsPlan } from "./bankImportService.js";
+import { importStatement, getProposals, applyProposals, dismissProposal, restoreProposal, BankImportError, deleteImport, getActualVsPlan, getActualMonthlySavings } from "./bankImportService.js";
 import { createSqliteAccountRepository, createSqliteRecurringTransferRepository, createSqliteExpenseRepository } from "../db/repositories/index.js";
 import { parseAccount } from "../../domain/accounts/account.js";
 
@@ -96,5 +96,22 @@ describe("bankImportService", () => {
     const utilities = c.categories.find((x) => x.category === "utilities")!;
     expect(utilities.plan.toDecimalString()).toBe("39.99");
     expect(utilities.averageActual.toDecimalString()).toBe("20.00"); // (0 + 39.99) / 2, rounded half-even
+  });
+
+  it("averages real monthly savings over complete months, counting money put into savings as saved", async () => {
+    await importStatement({ fileName: "m.csv", bytes: fixture(), updateBalance: false });
+    // The statement ends on 14 March, so January and February count. February: +2500 in,
+    // −39.99 and −0.01 out; the 100 to the savings account stays saved.
+    const s = await getActualMonthlySavings();
+    expect(s).toMatchObject({ months: 2, from: "2026-01", to: "2026-02" });
+    expect(s!.average.toDecimalString()).toBe("1825.00");
+    expect(s!.averageIncome.toDecimalString()).toBe("1845.00");
+    // One month back there's only January: not a full window to compare with.
+    expect(s!.previous).toBeUndefined();
+    // With a 1-month window, February (2460) vs. January (1190).
+    const one = await getActualMonthlySavings(1);
+    expect(one).toMatchObject({ from: "2026-02", to: "2026-02" });
+    expect(one!.previous?.average.toDecimalString()).toBe("1190.00");
+    expect(one!.previous?.to).toBe("2026-01");
   });
 });

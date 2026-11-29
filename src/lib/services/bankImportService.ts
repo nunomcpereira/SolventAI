@@ -17,6 +17,7 @@ import { IsoDate } from "../../engine/dates/isoDate.js";
 import { type Frequency } from "../../engine/dates/frequency.js";
 import { decodeStatementBytes, StatementParseError, type ParsedStatement } from "../../engine/bankImport/statement.js";
 import { parseStatement } from "../../engine/bankImport/parseStatement.js";
+import { looksLikeOwnTransfer, looksLikeSavingsOrInvestment } from "../../engine/bankImport/merchant.js";
 import { analyzeHistory, type Proposal, type ProposalKind } from "../../engine/bankImport/recurrence.js";
 import { getLoanSchedule, periodsElapsedBefore, MissingRateDataError } from "./loanService.js";
 import { createRecurringExpense, createRecurringIncome, updateRecurringExpense, updateRecurringIncome } from "./recurringItemsService.js";
@@ -485,5 +486,82 @@ export async function getActualVsPlan(): Promise<ActualVsPlanView> {
       historyStart: IsoDate.fromString(historyStart),
       asOf: IsoDate.fromString(asOf),
     }),
+  };
+}
+
+export interface ActualMonthlySavings {
+  /** Average of each complete month's net movements (income − spending − instalments). */
+  average: Money;
+  /** Average monthly income over the same months, to read savings as a share of it. */
+  averageIncome: Money;
+  months: number;
+  /** First and last month counted, "YYYY-MM". */
+  from: string;
+  to: string;
+  /** The same average one month earlier (the window ending the month before), when
+   * there's history for it — to show whether savings are going up or down. */
+  previous?: { average: Money; to: string };
+}
+
+/**
+ * Real monthly savings from the imported bank movements: for each of the last
+ * `windowMonths` complete calendar months, what came in minus what went out, leaving out
+ * transfers between the user's own accounts (moving money isn't spending it). The month
+ * the statements end in counts only when they reach its last day. Undefined without at
+ * least one complete month.
+ */
+export async function getActualMonthlySavings(windowMonths = 12): Promise<ActualMonthlySavings | undefined> {
+  const db = await getDb();
+  const repo = createSqliteBankImportRepository(db);
+  const [settings, accounts] = await Promise.all([getSettings(), createSqliteAccountRepository(db).list()]);
+  const currency = settings.baseCurrency;
+  const imported = accounts.filter((a) => a.active && repo.listImports(a.id).length > 0);
+  const net = new Map<string, number>();
+  const income = new Map<string, number>();
+  let lastComplete: string | undefined;
+  for (const account of imported) {
+    const loaded = await loadAccountAnalysis(account.id);
+    if (!loaded.analysis || !loaded.asOf) continue;
+    // The last month fully covered by this account's statements.
+    const asOf = IsoDate.fromString(loaded.asOf);
+    const endsMonth = asOf.addDays(1).month !== asOf.month;
+    const last = endsMonth ? loaded.asOf.slice(0, 7) : asOf.addMonths(-1).toString().slice(0, 7);
+    if (lastComplete === undefined || last < lastComplete) lastComplete = last;
+    const choices = loaded.repo.listChoices(account.id);
+    for (const record of loaded.records) {
+      const cls = loaded.analysis.movements.get(record.id);
+      if (!cls) continue;
+      const kind = (cls.proposalKey ? choices.get(cls.proposalKey)?.kind : undefined) ?? cls.kind;
+      const credit = BigInt(record.amountMinorUnits) > 0n;
+      // Money coming back from the user's own savings isn't income.
+      if (credit && looksLikeOwnTransfer(record.description)) continue;
+      // Money put into savings or investments is saved; moved to an account to spend
+      // from (Revolut) or of unknown destination, it counts as gone — that account's
+      // own movements aren't here to say otherwise.
+      if (kind === "transfer" && looksLikeSavingsOrInvestment(record.description)) continue;
+      const raw = Money.fromMinorUnits(BigInt(record.amountMinorUnits), record.currency);
+      const amount = Number((record.currency === currency ? raw : await convertMoneyToCurrency(raw, currency)).toDecimalString());
+      const month = record.bookingDate.slice(0, 7);
+      net.set(month, (net.get(month) ?? 0) + amount);
+      if (credit) income.set(month, (income.get(month) ?? 0) + amount);
+    }
+  }
+  if (!lastComplete) return undefined;
+  const complete = [...net.keys()].filter((m) => m <= lastComplete!).sort();
+  const months = complete.slice(-windowMonths);
+  if (months.length === 0) return undefined;
+  const mean = (list: string[], by: Map<string, number>) => list.reduce((s, m) => s + (by.get(m) ?? 0), 0) / list.length;
+  const money = (n: number) => Money.fromDecimalString(n.toFixed(2), currency);
+  // The window one month back, only when it's as long as the current one.
+  const before = complete.slice(0, -1).slice(-windowMonths);
+  return {
+    average: money(mean(months, net)),
+    averageIncome: money(mean(months, income)),
+    months: months.length,
+    from: months[0]!,
+    to: months[months.length - 1]!,
+    ...(before.length === months.length && before.length > 0
+      ? { previous: { average: money(mean(before, net)), to: before[before.length - 1]! } }
+      : {}),
   };
 }

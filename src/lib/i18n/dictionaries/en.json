@@ -43,12 +43,19 @@
     "balanceDriftSubtitle": "For {account} — the gap between what was projected and the real balance you entered is your unaccounted spending.",
     "balanceDriftProjected": "Projected",
     "balanceDriftActual": "Actual",
-    "savingsTrend": "Savings trend ({amount}/mo avg)",
+    "savingsTrend": "Trend of recorded balances ({amount}/mo)",
     "balanceDriftAll": "All accounts",
     "balanceDriftChooser": "Show the chart for",
     "balanceDriftSubtitleAll": "All active accounts together — the gap between what was projected and the real balances you entered is your unaccounted spending. Moving money between your own accounts doesn't change it.",
     "netWorth": "Net worth",
-    "netWorthHint": "Liquidity + assets ({assets}) − debt."
+    "netWorthHint": "Liquidity + assets ({assets}) − debt.",
+    "monthlySavings": "Average monthly savings (actual)",
+    "monthlySavingsHint": "Actual average: trend of the balances you recorded. The plan expects {planned}/month.",
+    "monthlySavingsNone": "Import bank movements or record at least two actual balances to see the actual average.",
+    "monthlySavingsBankHint": "Actual average from {from} to {to} ({months} months): money in minus money out in the imported bank movements. Money put into savings or investments counts as saved; money moved to accounts you spend from (e.g. Revolut) or of unknown destination counts as spent; money back from savings isn't income. In brackets, the share of those months' average income ({income}). The plan expects {planned}/month.",
+    "monthlySavingsShare": "{percent}% of income",
+    "monthlySavingsIncome": "Average income: {income}/month",
+    "monthlySavingsChange": "{arrow} {amount} vs. the average to {to}"
   },
   "accounts": {
     "title": "Income and balances",

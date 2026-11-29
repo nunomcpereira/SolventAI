@@ -43,12 +43,19 @@
     "balanceDriftSubtitle": "Para {account} — a diferença entre o saldo projetado e o saldo real inserido é a sua despesa não contabilizada.",
     "balanceDriftProjected": "Projetado",
     "balanceDriftActual": "Real",
-    "savingsTrend": "Tendência de poupança (média {amount}/mês)",
+    "savingsTrend": "Tendência dos saldos registados ({amount}/mês)",
     "balanceDriftAll": "Todas as contas",
     "balanceDriftChooser": "Mostrar o gráfico para",
     "balanceDriftSubtitleAll": "Todas as contas ativas em conjunto — a diferença entre o saldo projetado e os saldos reais inseridos é a sua despesa não contabilizada. Mover dinheiro entre as suas contas não a altera.",
     "netWorth": "Património líquido",
-    "netWorthHint": "Liquidez + ativos ({assets}) − dívida."
+    "netWorthHint": "Liquidez + ativos ({assets}) − dívida.",
+    "monthlySavings": "Poupança média mensal (real)",
+    "monthlySavingsHint": "Média real: tendência dos saldos que registaste. O plano prevê {planned}/mês.",
+    "monthlySavingsNone": "Importa movimentos bancários ou regista pelo menos dois saldos reais para ver a média real.",
+    "monthlySavingsBankHint": "Média real de {from} a {to} ({months} meses): entradas menos saídas nos movimentos bancários importados. O que foi para poupança ou investimentos conta como poupado; o que foi para contas de gastar (p.ex. Revolut) ou transferências sem destino conhecido contam como gasto; o dinheiro que volta da poupança não conta como rendimento. Entre parênteses, a % do rendimento médio desses meses ({income}). O plano prevê {planned}/mês.",
+    "monthlySavingsShare": "{percent}% do rendimento",
+    "monthlySavingsIncome": "Rendimento médio: {income}/mês",
+    "monthlySavingsChange": "{arrow} {amount} face à média até {to}"
   },
   "accounts": {
     "title": "Rendimentos e saldos",

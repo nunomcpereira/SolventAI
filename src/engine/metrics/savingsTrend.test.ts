@@ -18,17 +18,27 @@ describe("computeSavingsTrend", () => {
     ).toBeUndefined();
   });
 
-  it("averages per-period rates and extrapolates from the latest checkpoint", () => {
-    // Period 1: +100 over 10 days (10/day). Period 2: +600 over 20 days (30/day). Mean = 20/day.
+  it("fits a line through the balances and extrapolates from the latest checkpoint", () => {
+    // Points at day 0, 10 and 30: least-squares slope = 11 333.33 / 466.67 ≈ 24.286/day.
     const trend = computeSavingsTrend("EUR", [
       { date: d("2026-01-31"), balance: m("1700.00") },
       { date: d("2026-01-01"), balance: m("1000.00") },
       { date: d("2026-01-11"), balance: m("1100.00") },
     ])!;
     expect(trend.anchor.date.toString()).toBe("2026-01-31");
-    expect(trend.valueAt(d("2026-02-10")).toDecimalString()).toBe("1900.00");
-    expect(trend.valueAt(d("2026-01-21")).toDecimalString()).toBe("1500.00");
-    expect(trend.averageMonthlySavings.toDecimalString()).toBe("608.75");
+    expect(Number(trend.valueAt(d("2026-02-10")).toDecimalString())).toBeCloseTo(1942.86, 1);
+    expect(Number(trend.averageMonthlySavings.toDecimalString())).toBeCloseTo(739.2, 0);
+  });
+
+  it("doesn't let a jump over a short interval dominate", () => {
+    // Steady +3000/month, plus +900 the day after the last regular checkpoint.
+    const trend = computeSavingsTrend("EUR", [
+      { date: d("2026-01-01"), balance: m("10000.00") },
+      { date: d("2026-02-01"), balance: m("13000.00") },
+      { date: d("2026-03-01"), balance: m("16000.00") },
+      { date: d("2026-03-02"), balance: m("16900.00") },
+    ])!;
+    expect(Number(trend.averageMonthlySavings.toDecimalString())).toBeLessThan(4000);
   });
 
   it("projects a declining line when balances drop", () => {

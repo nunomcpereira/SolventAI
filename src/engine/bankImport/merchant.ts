@@ -125,6 +125,16 @@ export function looksLikeOwnTransfer(description: string): boolean {
   );
 }
 
+/**
+ * Money put aside rather than moved somewhere to spend: savings accounts and term
+ * deposits, government savings (certificados, IGCP / AG Gest. Tesouraria) and brokers.
+ */
+export function looksLikeSavingsOrInvestment(description: string): boolean {
+  return /POUP|POUPANCA|DEPOSITO A PRAZO|\bDP\b|AG GEST TESOURARIA|\bIGCP\b|AFORRO|CERTIFICADOS DO TESOURO|TRADE REPUBLIC|XTB|DEGIRO/.test(
+    normalizeText(description),
+  );
+}
+
 /** Descriptions that mean savings specifically (so the target is a savings account). */
 export function looksLikeSavings(description: string): boolean {
   return /POUP|POUPANCA|DEPOSITO A PRAZO/.test(normalizeText(description));

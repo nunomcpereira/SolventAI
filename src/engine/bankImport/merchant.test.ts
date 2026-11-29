@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { merchantKey, guessExpenseCategory, guessIncomeCategory, looksLikeOwnTransfer, displayLabel } from "./merchant.js";
+import { merchantKey, guessExpenseCategory, guessIncomeCategory, looksLikeOwnTransfer, displayLabel, looksLikeSavingsOrInvestment } from "./merchant.js";
 
 describe("merchantKey", () => {
   it("ignores punctuation, spacing, digits and legal suffixes", () => {
@@ -40,4 +40,13 @@ describe("categories", () => {
   it("labels a group by its most common spelling", () => {
     expect(displayLabel(["NOS  Comunicacoes ", "NOS Comunicacoes", "NOS COMUNIC"])).toBe("NOS Comunicacoes");
   });
+
+describe("looksLikeSavingsOrInvestment", () => {
+  it("tells money put aside from money moved to spend", () => {
+    expect(looksLikeSavingsOrInvestment("TRF POUP PROGRAMADA")).toBe(true);
+    expect(looksLikeSavingsOrInvestment("AG GEST TESOURARIA E")).toBe(true);
+    expect(looksLikeSavingsOrInvestment("Revolut")).toBe(false);
+    expect(looksLikeSavingsOrInvestment("transferencia iniciada")).toBe(false);
+  });
+});
 });
