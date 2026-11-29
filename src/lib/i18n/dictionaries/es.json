@@ -108,7 +108,7 @@
     "transferDescription": "Descripción",
     "transferRoute": "Origen → destino",
     "assetsTitle": "Activos (patrimonio)",
-    "assetsHelp": "Casa, piso, coche: lo que tienes fuera de las cuentas. Cuentan en el patrimonio neto (liquidez + activos − deuda) en el panel y en la simulación.",
+    "assetsHelp": "Casa, piso, coche: lo que tienes fuera de las cuentas, por su último valor conocido (el que escribes o la estimación). Cuentan en el patrimonio neto (liquidez + activos − deuda) en el panel y en la simulación.",
     "assetName": "Nombre",
     "assetKind": "Tipo",
     "assetKinds": {
@@ -119,8 +119,6 @@
     },
     "assetValue": "Valor",
     "assetValuedAt": "Valor a fecha de",
-    "assetAnnualChange": "Variación anual (%)",
-    "assetAnnualChangeHint": "Positivo si se revaloriza (casa, p. ej. 3), negativo si se deprecia (coche, p. ej. -15).",
     "assetAcquiredOn": "Comprado el",
     "assetValueToday": "Valor hoy",
     "assetsTotal": "Total hoy",
@@ -130,19 +128,19 @@
       "name": "Indica un nombre.",
       "value": "Valor no válido.",
       "date": "Fecha no válida.",
-      "rate": "Variación anual no válida (p. ej. 3 o -15).",
       "location": "Punto del mapa no válido.",
-      "area": "Superficie no válida."
+      "area": "Superficie no válida.",
+      "price": "€/m² no válido."
     },
     "assetArea": "Superficie (m²)",
-    "assetEstimate": "Estimar valor (INE)",
-    "assetEstimateHint": "Guarda esta fila y calcula el valor de hoy: €/m² mediano de las ventas en el municipio (INE, últimos 12 meses) × superficie.",
-    "assetEstimateNote": "Estimación INE ({period}, {place}): {price}/m² × {area} m² = {value}, el {date}.",
+    "assetEstimate": "Recalcular este",
+    "assetEstimateHint": "Guarda esta fila y calcula el valor de hoy: €/m² × superficie. Usa el €/m² del INE para el municipio y la tipología; si el INE no responde, el €/m² guardado.",
+    "assetEstimateNote": "{source}: {price}/m² × {area} m² = {value}, el {date}.",
     "assetEstimateResults": {
-      "ok": "Valor actualizado con la estimación del INE.",
-      "no_municipality": "Indica el municipio (o marca el punto en el mapa) para estimar.",
+      "ok": "Valor actualizado (€/m² × superficie).",
+      "no_municipality": "Indica el municipio o el €/m² de la zona para recalcular.",
       "no_area": "Indica la superficie en m² para estimar.",
-      "unavailable": "El INE no respondió. Inténtalo más tarde.",
+      "unavailable": "El INE no respondió y no hay €/m² guardado. Escribe el €/m² de la zona.",
       "no_data": "El INE no tiene el €/m² de ese municipio. Revisa el nombre.",
       "not_found": "Activo no encontrado."
     },
@@ -158,7 +156,16 @@
       "noPoint": "sin punto",
       "clearPoint": "Quitar punto",
       "osmNotice": "Mapa y búsqueda de OpenStreetMap: el punto y la dirección buscada se envían allí."
-    }
+    },
+    "assetTypology": "Tipología",
+    "assetTypologyNone": "—",
+    "assetPricePerM2": "€/m² de la zona",
+    "assetPriceSource": "Fuente del €/m²",
+    "assetPriceSourceHint": "p. ej. INE, 2.º trim. 2026, freguesia de Rio Tinto",
+    "assetsRecalculate": "Recalcular valores",
+    "assetsRecalculateHint": "Para cada activo con superficie: lee el €/m² del INE (o usa el €/m² guardado si el INE no responde) y pone el valor de hoy = €/m² × superficie.",
+    "assetsRecalculated": "Recalculados {updated} activos; {skipped} sin superficie o sin €/m².",
+    "assetSaved": "Guardado."
   },
   "loans": {
     "title": "Préstamos y gastos",

@@ -23,10 +23,14 @@ const NOMINATIM = "https://nominatim.openstreetmap.org";
 /** Leaflet draws SVG attributes, which can't read CSS variables: a fixed blue. */
 const MARKER = "#1d4ed8";
 
-/** The municipality (concelho) in a Nominatim address, under whichever key it comes. */
+/**
+ * The municipality (concelho) in a Nominatim address. In Portugal Nominatim puts the
+ * concelho under "city" or "town" (e.g. Gondomar for Rio Tinto) and the district under
+ * "county", so the district is only a last resort.
+ */
 function municipalityOf(address: Record<string, string> | undefined): string | undefined {
   if (!address) return undefined;
-  return address["municipality"] ?? address["county"] ?? address["city"] ?? address["town"] ?? address["village"];
+  return address["municipality"] ?? address["city"] ?? address["town"] ?? address["village"] ?? address["county"];
 }
 
 /**

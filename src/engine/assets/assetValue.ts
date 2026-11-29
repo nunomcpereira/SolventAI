@@ -26,16 +26,24 @@ export interface Asset {
   /** Municipality (concelho), for the official price per m². */
   municipality?: string;
   areaM2?: number;
+  /** The zone's price per m², and where it came from (e.g. "INE, 2.º trimestre de 2026, Rio Tinto"). */
+  pricePerM2?: number;
+  priceSource?: string;
+  /** "T0".."T5" (apartment) or "V0".."V5" (house); 5 means 5 or more bedrooms. */
+  typology?: string;
   /** The last market estimate, kept to show where the value came from. */
   lastEstimate?: AssetEstimate;
 }
 
 export interface AssetEstimate {
-  source: "INE";
+  /** "INE" when read from INE now; "saved" when INE didn't answer and the asset's own price per m² was used. */
+  source: "INE" | "saved";
   pricePerM2: number;
   /** Period of the figure as the source names it. */
   period: string;
   place: string;
+  /** Typology the price is for, as the source names it ("Total" if the home's wasn't there). */
+  typology?: string;
   areaM2: number;
   /** Estimated value, in the asset's currency (whole units). */
   value: number;

@@ -13,20 +13,27 @@ test.describe("Net worth and prepayment effects", () => {
 
     await card.getByTestId("asset-new").getByLabel("Name").fill(name);
     await card.getByTestId("asset-new").getByLabel(/^Value \(/).fill("250000");
-    await card.getByTestId("asset-new").getByLabel("Yearly change (%)").fill("3");
     await card.getByTestId("asset-new").getByRole("button", { name: "Add asset" }).click();
     const row = card.getByTestId("asset-row").filter({ has: page.locator(`input[value="${name}"]`) });
     await expect(row).toHaveCount(1);
     await expect(row.getByText(/Value today/)).toBeVisible();
 
     // A map point is optional; estimating needs a municipality and an area, and says when INE is away.
-    await row.getByRole("button", { name: "Estimate value (INE)" }).click();
-    await expect(page.getByTestId("asset-estimate-notice")).toHaveText("Enter the municipality (or mark the point on the map) to estimate.");
+    await row.getByRole("button", { name: "Recalculate this one" }).click();
+    await expect(page.getByTestId("asset-estimate-notice")).toHaveText("Enter the area in m² to estimate.");
     const row2 = page.getByTestId("asset-row").filter({ has: page.locator(`input[value="${name}"]`) });
     await row2.getByLabel("Municipality").fill("Lisboa");
     await row2.getByLabel("Area (m²)").fill("90");
-    await row2.getByRole("button", { name: "Estimate value (INE)" }).click();
-    await expect(page.getByTestId("asset-estimate-notice")).toHaveText("INE didn't answer. Try again later.");
+    await row2.getByRole("button", { name: "Recalculate this one" }).click();
+    await expect(page.getByTestId("asset-estimate-notice")).toHaveText("INE didn't answer and there's no saved €/m². Enter the zone's €/m².");
+    // With the zone's price per m² saved, recalculating works without INE.
+    const row3 = page.getByTestId("asset-row").filter({ has: page.locator(`input[value="${name}"]`) });
+    await row3.getByLabel("Zone €/m²").fill("2500");
+    await row3.getByLabel("€/m² source").fill("Test source");
+    await row3.getByRole("button", { name: "Save" }).click();
+    await page.getByTestId("assets-recalculate").click();
+    await expect(page.getByTestId("asset-estimate-notice")).toContainText("Recalculated");
+    await expect(page.getByText(/Test source: .*2,?500.*90 m²/)).toBeVisible();
     await expect(page.getByTestId("asset-row").filter({ has: page.locator('input[name="municipality"][value="Lisboa"]') })).toHaveCount(1);
 
     await page.goto("/en/dashboard");

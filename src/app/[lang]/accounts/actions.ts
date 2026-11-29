@@ -1,8 +1,16 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
-import { createAsset, updateAsset, deleteAsset, estimateAssetValue, AssetInputError, AssetEstimateError, type AssetInput } from "../../../lib/services/assetsService.js";
+import {
+  createAsset,
+  updateAsset,
+  deleteAsset,
+  estimateAssetValue,
+  recalculateAssets,
+  AssetInputError,
+  AssetEstimateError,
+  type AssetInput,
+} from "../../../lib/services/assetsService.js";
 import { appTodayIso } from "../../../lib/services/db.js";
 import { createAccount, listAccounts, updateAccountBalance, deleteAccount, renameAccount, setDefaultAccount } from "../../../lib/services/accountsService.js";
 import { type IncomeCategory } from "../../../domain/income/income.js";
@@ -152,48 +160,63 @@ function assetInputFrom(formData: FormData): AssetInput {
     value: String(formData.get("value") ?? ""),
     currency: String(formData.get("assetCurrency") ?? "EUR"),
     valuedAt: String(formData.get("valuedAt") ?? ""),
-    annualChangePercent: String(formData.get("annualChangePercent") ?? "0"),
     ...(acquiredOn ? { acquiredOn } : {}),
     latitude: String(formData.get("latitude") ?? ""),
     longitude: String(formData.get("longitude") ?? ""),
     municipality: String(formData.get("municipality") ?? ""),
     areaM2: String(formData.get("areaM2") ?? ""),
+    typology: String(formData.get("typology") ?? ""),
+    pricePerM2: String(formData.get("pricePerM2") ?? ""),
+    priceSource: String(formData.get("priceSource") ?? ""),
   };
 }
 
-/** Saves an asset (new when there's no assetId); a bad field comes back as ?assetError=. */
-export async function saveAssetAction(lang: string, formData: FormData): Promise<void> {
+/** What an asset action did, shown next to the row (or the card's top) without leaving the page. */
+export type AssetActionResult =
+  | { kind: "error"; assetId?: string; code: string }
+  | { kind: "saved"; assetId?: string }
+  | { kind: "deleted" }
+  | { kind: "estimate"; assetId: string; code: string }
+  | { kind: "recalc"; updated: number; skipped: number }
+  | null;
+
+/**
+ * Every action of the assets card, picked by the clicked button's `_op` (save, delete,
+ * estimate, recalc). It returns its outcome instead of redirecting, so the page keeps its
+ * scroll position.
+ */
+export async function assetAction(lang: string, _prev: AssetActionResult, formData: FormData): Promise<AssetActionResult> {
+  const op = String(formData.get("_op") ?? "save");
   const id = String(formData.get("assetId") ?? "");
   try {
+    if (op === "recalc") {
+      const { updated, skipped } = await recalculateAssets(await appTodayIso());
+      revalidateAccountDependents(lang);
+      return { kind: "recalc", updated, skipped: skipped.length };
+    }
+    if (op === "delete") {
+      if (id) await deleteAsset(id);
+      revalidateAccountDependents(lang);
+      return { kind: "deleted" };
+    }
+    if (op === "estimate" && id) {
+      await updateAsset(id, assetInputFrom(formData));
+      let code = "ok";
+      try {
+        await estimateAssetValue(id, await appTodayIso());
+      } catch (error) {
+        if (!(error instanceof AssetEstimateError)) throw error;
+        code = error.code;
+      }
+      revalidateAccountDependents(lang);
+      return { kind: "estimate", assetId: id, code };
+    }
     if (id) await updateAsset(id, assetInputFrom(formData));
     else await createAsset(assetInputFrom(formData));
+    revalidateAccountDependents(lang);
+    return { kind: "saved", ...(id ? { assetId: id } : {}) };
   } catch (error) {
-    if (error instanceof AssetInputError) redirect(`/${lang}/accounts?assetError=${error.code}#assets`);
+    if (error instanceof AssetInputError) return { kind: "error", ...(id ? { assetId: id } : {}), code: error.code };
     throw error;
   }
-  revalidateAccountDependents(lang);
-}
-
-export async function deleteAssetAction(lang: string, formData: FormData): Promise<void> {
-  const id = String(formData.get("assetId") ?? "");
-  if (!id) return;
-  await deleteAsset(id);
-  revalidateAccountDependents(lang);
-}
-
-/** Saves the row as edited, then estimates its market value from INE; the outcome comes back as ?assetEstimate=. */
-export async function estimateAssetAction(lang: string, formData: FormData): Promise<void> {
-  const id = String(formData.get("assetId") ?? "");
-  if (!id) return;
-  let outcome = "ok";
-  try {
-    await updateAsset(id, assetInputFrom(formData));
-    await estimateAssetValue(id, await appTodayIso());
-  } catch (error) {
-    if (error instanceof AssetInputError) redirect(`/${lang}/accounts?assetError=${error.code}#assets`);
-    if (!(error instanceof AssetEstimateError)) throw error;
-    outcome = error.code;
-  }
-  revalidateAccountDependents(lang);
-  redirect(`/${lang}/accounts?assetEstimate=${outcome}#assets`);
 }

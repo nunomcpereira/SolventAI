@@ -393,4 +393,26 @@ export const MIGRATIONS: Migration[] = [
       ALTER TABLE assets ADD COLUMN estimate_json TEXT;
     `,
   },
+  {
+    // A home's typology ("T2", "V3"), for the price per m² of that typology.
+    id: "0024_asset_typology",
+    sql: `
+      ALTER TABLE assets ADD COLUMN typology TEXT;
+    `,
+  },
+  {
+    // Assets no longer assume a yearly change: each keeps its last known value.
+    id: "0025_assets_no_yearly_change",
+    sql: `
+      UPDATE assets SET annual_change_rate = '0';
+    `,
+  },
+  {
+    // The zone's price per m² kept on each asset (and where it came from), to recalculate its value.
+    id: "0026_asset_price_per_m2",
+    sql: `
+      ALTER TABLE assets ADD COLUMN price_per_m2 REAL;
+      ALTER TABLE assets ADD COLUMN price_source TEXT;
+    `,
+  },
 ];

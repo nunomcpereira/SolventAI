@@ -15,23 +15,24 @@ import {
   AssetInputError,
   estimateAssetValue,
   clearMarketDataCache,
+  recalculateAssets,
 } from "./assetsService.js";
 
-const home = { name: "Home", kind: "home", value: "250 000,00", currency: "EUR", valuedAt: "2026-01-01", annualChangePercent: "4" };
+const home = { name: "Home", kind: "home", value: "250 000,00", currency: "EUR", valuedAt: "2026-01-01" };
 
 describe("assetsService", () => {
-  it("saves, values over time, updates and deletes an asset", async () => {
+  it("keeps an asset's last known value over time, and updates and deletes it", async () => {
     const created = await createAsset(home);
     expect(created.value.toDecimalString()).toBe("250000.00");
-    expect(created.annualChangeRate).toBeCloseTo(0.04, 10);
+    expect(created.annualChangeRate).toBe(0);
 
     const valueAt = await assetsValuer("EUR");
-    expect(valueAt("2027-01-01").toDecimalString()).toBe("260000.00");
+    expect(valueAt("2027-01-01").toDecimalString()).toBe("250000.00");
 
-    await createAsset({ ...home, name: "Car", kind: "vehicle", value: "20000", annualChangePercent: "-15", acquiredOn: "2026-06-01" });
+    await createAsset({ ...home, name: "Car", kind: "vehicle", value: "20000", acquiredOn: "2026-06-01" });
     const valueAt2 = await assetsValuer("EUR");
     expect(valueAt2("2026-01-01").toDecimalString()).toBe("250000.00");
-    expect(Number(valueAt2("2027-01-01").toDecimalString())).toBeCloseTo(260000 + 17000, 0);
+    expect(valueAt2("2027-01-01").toDecimalString()).toBe("270000.00");
 
     await updateAsset(created.id, { ...home, value: "300000" });
     expect((await listAssets()).find((a) => a.id === created.id)!.value.toDecimalString()).toBe("300000.00");
@@ -43,13 +44,21 @@ describe("assetsService", () => {
   it("rejects bad input", async () => {
     await expect(createAsset({ ...home, name: " " })).rejects.toMatchObject({ code: "name" });
     await expect(createAsset({ ...home, value: "abc" })).rejects.toBeInstanceOf(AssetInputError);
-    await expect(createAsset({ ...home, annualChangePercent: "-150" })).rejects.toMatchObject({ code: "rate" });
     await expect(createAsset({ ...home, valuedAt: "nope" })).rejects.toMatchObject({ code: "date" });
   });
 });
 
 // Shaped like INE's JSON answer; figures are made up.
-const ine = [{ Dados: { "2º Trimestre de 2026": [{ geodsg: "Lisboa", dim_3: "T", dim_3_t: "Total", valor: "5000" }] } }];
+const ine = [
+  {
+    Dados: {
+      "2º Trimestre de 2026": [
+        { geodsg: "Lisboa", dim_3: "T", dim_3_t: "Total", valor: "5000" },
+        { geodsg: "Lisboa", dim_3: "2", dim_3_t: "T2", valor: "5500" },
+      ],
+    },
+  },
+];
 
 describe("market estimate", () => {
   afterEach(() => {
@@ -84,6 +93,37 @@ describe("market estimate", () => {
     saved = (await listAssets()).find((x) => x.id === a.id)!;
     expect(saved.lastEstimate?.pricePerM2).toBe(5000);
     await deleteAsset(a.id);
+  });
+
+  it("uses the typology's price per m² when INE has it", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(ine), { status: 200 })));
+    const t2 = await createAsset({ ...home, municipality: "Lisboa", areaM2: "80", typology: "t2" });
+    expect(t2.typology).toBe("T2");
+    expect(await estimateAssetValue(t2.id, "2026-11-29")).toMatchObject({ pricePerM2: 5500, typology: "T2", value: 440000 });
+    const v3 = await createAsset({ ...home, municipality: "Lisboa", areaM2: "100", typology: "V3" });
+    expect(await estimateAssetValue(v3.id, "2026-11-29")).toMatchObject({ pricePerM2: 5000, typology: "Total" });
+    expect((await createAsset({ ...home, typology: "X9" })).typology).toBeUndefined();
+  });
+
+  it("falls back to the saved price per m² when INE doesn't answer, and recalculates all", async () => {
+    for (const a of await listAssets()) await deleteAsset(a.id);
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 200 })));
+    const saved = await createAsset({ ...home, municipality: "Gondomar", areaM2: "100", pricePerM2: "2509", priceSource: "INE, 2.º trim. 2026, Rio Tinto" });
+    expect(await estimateAssetValue(saved.id, "2026-11-29")).toMatchObject({ source: "saved", pricePerM2: 2509, value: 250900 });
+    await createAsset({ ...home, name: "No area", pricePerM2: "2000" });
+    const r = await recalculateAssets("2026-11-30");
+    expect(r.updated).toBe(1);
+    expect(r.skipped).toEqual([expect.objectContaining({ name: "No area", code: "no_area" })]);
+    // INE back: its figure replaces the saved one, and is kept with its source.
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(ine), { status: 200 })));
+    clearMarketDataCache();
+    const lisbon = await createAsset({ ...home, municipality: "Lisboa", areaM2: "100", pricePerM2: "1000" });
+    await estimateAssetValue(lisbon.id, "2026-11-30");
+    const after = (await listAssets()).find((a) => a.id === lisbon.id)!;
+    expect(after.pricePerM2).toBe(5000);
+    expect(after.priceSource).toBe("INE, 2º Trimestre de 2026, Lisboa");
+    await expect(createAsset({ ...home, pricePerM2: "-1" })).rejects.toMatchObject({ code: "price" });
+    for (const a of await listAssets()) await deleteAsset(a.id);
   });
 
   it("says why it can't estimate", async () => {

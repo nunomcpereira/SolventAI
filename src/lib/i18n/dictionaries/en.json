@@ -108,7 +108,7 @@
     "transferDescription": "Description",
     "transferRoute": "Route",
     "assetsTitle": "Assets (net worth)",
-    "assetsHelp": "Home, apartment, car: what you own outside the accounts. They count in net worth (liquidity + assets − debt) on the dashboard and in the simulation.",
+    "assetsHelp": "Home, apartment, car: what you own outside the accounts, at its last known value (what you enter or the estimate). They count in net worth (liquidity + assets − debt) on the dashboard and in the simulation.",
     "assetName": "Name",
     "assetKind": "Kind",
     "assetKinds": {
@@ -119,8 +119,6 @@
     },
     "assetValue": "Value",
     "assetValuedAt": "Value as of",
-    "assetAnnualChange": "Yearly change (%)",
-    "assetAnnualChangeHint": "Positive if it gains value (home, e.g. 3), negative if it loses value (car, e.g. -15).",
     "assetAcquiredOn": "Bought on",
     "assetValueToday": "Value today",
     "assetsTotal": "Total today",
@@ -130,19 +128,19 @@
       "name": "Enter a name.",
       "value": "Invalid value.",
       "date": "Invalid date.",
-      "rate": "Invalid yearly change (e.g. 3 or -15).",
       "location": "Invalid map point.",
-      "area": "Invalid area."
+      "area": "Invalid area.",
+      "price": "Invalid €/m²."
     },
     "assetArea": "Area (m²)",
-    "assetEstimate": "Estimate value (INE)",
-    "assetEstimateHint": "Saves this row and works out today's value: the municipality's median sale price per m² (INE, last 12 months) × area.",
-    "assetEstimateNote": "INE estimate ({period}, {place}): {price}/m² × {area} m² = {value}, on {date}.",
+    "assetEstimate": "Recalculate this one",
+    "assetEstimateHint": "Saves this row and works out today's value: €/m² × area. Uses INE's €/m² for the municipality and typology; if INE doesn't answer, the saved €/m².",
+    "assetEstimateNote": "{source}: {price}/m² × {area} m² = {value}, on {date}.",
     "assetEstimateResults": {
-      "ok": "Value updated with INE's estimate.",
-      "no_municipality": "Enter the municipality (or mark the point on the map) to estimate.",
+      "ok": "Value updated (€/m² × area).",
+      "no_municipality": "Enter the municipality or the zone's €/m² to recalculate.",
       "no_area": "Enter the area in m² to estimate.",
-      "unavailable": "INE didn't answer. Try again later.",
+      "unavailable": "INE didn't answer and there's no saved €/m². Enter the zone's €/m².",
       "no_data": "INE has no price per m² for that municipality. Check its name.",
       "not_found": "Asset not found."
     },
@@ -158,7 +156,16 @@
       "noPoint": "no point",
       "clearPoint": "Remove point",
       "osmNotice": "Map and search by OpenStreetMap: the point and the searched address are sent there."
-    }
+    },
+    "assetTypology": "Typology",
+    "assetTypologyNone": "—",
+    "assetPricePerM2": "Zone €/m²",
+    "assetPriceSource": "€/m² source",
+    "assetPriceSourceHint": "e.g. INE, Q2 2026, Rio Tinto parish",
+    "assetsRecalculate": "Recalculate values",
+    "assetsRecalculateHint": "For every asset with an area: reads INE's €/m² (or uses the saved €/m² if INE doesn't answer) and sets today's value = €/m² × area.",
+    "assetsRecalculated": "Recalculated {updated} assets; {skipped} without an area or a €/m².",
+    "assetSaved": "Saved."
   },
   "loans": {
     "title": "Loans and expenses",
